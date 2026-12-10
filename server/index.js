@@ -20,9 +20,34 @@ if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'color'
   db.exec("ALTER TABLE notes ADD COLUMN color TEXT NOT NULL DEFAULT 'default'")
 }
 
+if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'content')) {
+  db.exec("ALTER TABLE notes ADD COLUMN content TEXT NOT NULL DEFAULT '{}'")
+}
+
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'blue', 'purple']
 const listNotes = db.prepare('SELECT id, title, body, color, created_at FROM notes ORDER BY id DESC')
+const getNote = db.prepare('SELECT id, title, content FROM notes WHERE id = ?')
 const setColor = db.prepare('UPDATE notes SET color = ? WHERE id = ?')
+
+const insertNote = db.prepare('INSERT INTO notes (title, content) VALUES (?, ?)')
+const updateNote = db.prepare('UPDATE notes SET title = ?, content = ? WHERE id = ?')
+
+// Reads a JSON body (capped at 5 MB) and answers 400 if it can't be handled.
+const readJson = (req, res, handle) => {
+  let raw = ''
+  req.on('data', (chunk) => {
+    raw += chunk
+    if (raw.length > 5e6) req.destroy()
+  })
+  req.on('end', () => {
+    try {
+      handle(JSON.parse(raw))
+    } catch {
+      send(res, 400, { error: 'Invalid body' })
+    }
+  })
+}
+const validNote = (b) => typeof b.title === 'string' && b.title.trim() && b.title.length <= 200 && b.content && typeof b.content === 'object'
 
 const send = (res, status, data) => {
   res.writeHead(status, { 'Content-Type': 'application/json' })
@@ -40,6 +65,26 @@ createServer((req, res) => {
       console.error(error)
       return send(res, 500, { error: 'Could not list notes' })
     }
+  }
+  const one = req.method === 'GET' && req.url.match(/^\/api\/notes\/(\d+)$/)
+  if (one) {
+    const row = getNote.get(Number(one[1]))
+    if (!row) return send(res, 404, { error: 'Not found' })
+    return send(res, 200, { ...row, content: JSON.parse(row.content) })
+  }
+  if (req.method === 'POST' && req.url === '/api/notes') {
+    return readJson(req, res, (b) => {
+      if (!validNote(b)) return send(res, 400, { error: 'Invalid note' })
+      send(res, 201, { id: Number(insertNote.run(b.title.trim(), JSON.stringify(b.content)).lastInsertRowid) })
+    })
+  }
+  const put = req.method === 'PUT' && req.url.match(/^\/api\/notes\/(\d+)$/)
+  if (put) {
+    return readJson(req, res, (b) => {
+      if (!validNote(b)) return send(res, 400, { error: 'Invalid note' })
+      if (!updateNote.run(b.title.trim(), JSON.stringify(b.content), Number(put[1])).changes) return send(res, 404, { error: 'Not found' })
+      send(res, 200, { id: Number(put[1]) })
+    })
   }
   const match = req.method === 'PATCH' && req.url.match(/^\/api\/notes\/(\d+)$/)
   if (match) {

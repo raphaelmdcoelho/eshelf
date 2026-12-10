@@ -13,10 +13,11 @@ const COLORS = {
   purple: '#e9d5ff',
 }
 
-export default function NotesList() {
+export default function NotesList({ onOpen }) {
   const [notes, setNotes] = useState(null)
   const [error, setError] = useState(false)
-  const [openId, setOpenId] = useState(null)
+  const [openId, setOpenId] = useState(null) // note whose color picker is shown
+  const [openFailed, setOpenFailed] = useState(false)
 
   useEffect(() => {
     // Cancelled on unmount or after the timeout, so a request can't hang forever.
@@ -47,18 +48,31 @@ export default function NotesList() {
     }
   }
 
+  const openNote = async (id) => {
+    setOpenFailed(false)
+    try {
+      const res = await fetch(`/api/notes/${id}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+      if (!res.ok) throw new Error(res.status)
+      const { title, content } = await res.json()
+      onOpen({ id, title, items: content.items ?? [] })
+    } catch {
+      setOpenFailed(true)
+    }
+  }
+
   if (error) return <p role="alert">Could not load notes.</p>
   if (!notes) return <p>Loading notes…</p>
   if (notes.length === 0) return <p>No notes created yet.</p>
 
   return (
+    <>
+    {openFailed && <p role="alert">Could not open the note.</p>}
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
       {notes.map((note) => (
         <li key={note.id}>
           <button
             type="button"
-            aria-expanded={openId === note.id}
-            onClick={() => setOpenId(openId === note.id ? null : note.id)}
+            onClick={() => openNote(note.id)}
             style={{
               width: '100%',
               minHeight: 100,
@@ -73,6 +87,14 @@ export default function NotesList() {
             }}
           >
             {note.title}
+          </button>
+          <button
+            type="button"
+            aria-expanded={openId === note.id}
+            onClick={() => setOpenId(openId === note.id ? null : note.id)}
+            style={{ display: 'block', margin: '8px auto 0', font: 'inherit', fontSize: 12, cursor: 'pointer' }}
+          >
+            Color
           </button>
           {openId === note.id && (
             <div role="group" aria-label="Note color" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
@@ -98,5 +120,6 @@ export default function NotesList() {
         </li>
       ))}
     </ul>
+    </>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import NotesList from './NotesList.jsx'
+import NoteEditor from './NoteEditor.jsx'
 
 const getInitialTheme = () =>
   localStorage.getItem('theme') ??
@@ -8,6 +9,7 @@ const getInitialTheme = () =>
 
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
+  const [editing, setEditing] = useState(null) // null = list, {} = new note, else the opened note
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -25,8 +27,15 @@ export default function App() {
         </Button>
       </nav>
       <main style={{ padding: 16 }}>
-        <p>Your digital bookshelf.</p>
-        <NotesList />
+        {editing ? (
+          <NoteEditor key={editing.id} initial={editing} onBack={() => setEditing(null)} />
+        ) : (
+          <>
+            <p>Your digital bookshelf.</p>
+            <Button onClick={() => setEditing({})}>Add new note</Button>
+            <NotesList onOpen={setEditing} />
+          </>
+        )}
       </main>
     </>
   )
