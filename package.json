@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "prepare": "husky"
+    "prepare": "husky",
+    "server": "node server/index.js"
   },
   "dependencies": {
     "@grass-ds/css": "^1.1.0",
