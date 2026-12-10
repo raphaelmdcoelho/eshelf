@@ -1,0 +1,20 @@
+services:
+  api:
+    image: ghcr.io/raphaelmdcoelho/eshelf-api:latest
+    restart: unless-stopped
+    volumes:
+      - data:/data
+
+  web:
+    image: ghcr.io/raphaelmdcoelho/eshelf-web:latest
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    volumes:
+      - caddy:/data
+    depends_on: [api]
+
+volumes:
+  data:
+  caddy:

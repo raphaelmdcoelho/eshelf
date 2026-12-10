@@ -1,0 +1,12 @@
+# DOMAIN set -> automatic HTTPS for it; unset -> plain HTTP on any host/IP.
+{$DOMAIN::80} {
+	encode gzip
+	handle /api/* {
+		reverse_proxy api:3001
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
