@@ -52,7 +52,7 @@ export default function NotesList() {
   if (notes.length === 0) return <p>No notes created yet.</p>
 
   return (
-    <ul style={{ listStyle: 'none', padding: 0, display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'center' }}>
+    <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
       {notes.map((note) => (
         <li key={note.id}>
           <button
@@ -60,7 +60,7 @@ export default function NotesList() {
             aria-expanded={openId === note.id}
             onClick={() => setOpenId(openId === note.id ? null : note.id)}
             style={{
-              width: 180,
+              width: '100%',
               minHeight: 100,
               padding: 16,
               border: '1px solid rgba(0,0,0,.15)',

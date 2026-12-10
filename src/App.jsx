@@ -17,13 +17,17 @@ export default function App() {
   const next = theme === 'dark' ? 'light' : 'dark'
 
   return (
-    <main style={{ textAlign: 'center', marginTop: '20vh' }}>
-      <h1>EShelf</h1>
-      <p>Your digital bookshelf.</p>
-      <Button variant="secondary" style={{ marginTop: 24 }} onClick={() => setTheme(next)}>
-        Switch to {next} mode
-      </Button>
-      <NotesList />
-    </main>
+    <>
+      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+        <h1 style={{ margin: 0 }}>EShelf</h1>
+        <Button variant="secondary" onClick={() => setTheme(next)}>
+          {next === 'dark' ? 'Dark' : 'Light'}
+        </Button>
+      </nav>
+      <main style={{ padding: 16 }}>
+        <p>Your digital bookshelf.</p>
+        <NotesList />
+      </main>
+    </>
   )
 }
