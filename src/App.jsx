@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import NotesList from './NotesList.jsx'
 
 const getInitialTheme = () =>
   localStorage.getItem('theme') ??
@@ -22,6 +23,7 @@ export default function App() {
       <Button variant="secondary" style={{ marginTop: 24 }} onClick={() => setTheme(next)}>
         Switch to {next} mode
       </Button>
+      <NotesList />
     </main>
   )
 }
