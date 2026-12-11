@@ -22,3 +22,31 @@ h1 {
 p {
   margin: 0;
 }
+
+/* Note card actions: icon buttons on the card's side, shown on hover or keyboard focus. */
+.note-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.note-actions .gr-button {
+  padding: 6px;
+  min-height: 0;
+}
+
+li:hover > .note-actions,
+li:focus-within > .note-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .note-actions {
+    opacity: 1;
+  }
+}

@@ -1,13 +1,38 @@
 import { useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import { TextField } from '@grass-ds/react/text-field'
 
 const W = 800
 const H = 500
 const newPage = () => ({ strokes: [], texts: [] })
 
+// Smoothness levels: keep points at least `gap` apart, then round the corners `passes` times (Chaikin).
+const SMOOTHNESS = {
+  angular: { label: 'Angular', gap: 40, passes: 0 },
+  smooth: { label: 'Smooth', gap: 16, passes: 1 },
+  silky: { label: 'Very smooth', gap: 24, passes: 3 },
+}
+const shape = (stroke, { gap, passes }) => {
+  const last = stroke[stroke.length - 1]
+  const kept = [stroke[0]]
+  for (const p of stroke) if (Math.hypot(p[0] - kept.at(-1)[0], p[1] - kept.at(-1)[1]) >= gap) kept.push(p)
+  if (kept.at(-1) !== last) kept.push(last)
+  let pts = kept
+  for (let n = 0; n < passes && pts.length > 2; n++) {
+    const out = [pts[0]]
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]]
+      out.push([Math.round(0.75 * a[0] + 0.25 * b[0]), Math.round(0.75 * a[1] + 0.25 * b[1])], [Math.round(0.25 * a[0] + 0.75 * b[0]), Math.round(0.25 * a[1] + 0.75 * b[1])])
+    }
+    pts = [...out, last]
+  }
+  return pts
+}
+
 // One canvas page: freehand strokes and text labels, in SVG so it scales and themes.
 function Page({ page, onChange }) {
   const [tool, setTool] = useState('draw')
+  const [smooth, setSmooth] = useState('smooth')
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
 
@@ -22,7 +47,7 @@ function Page({ page, onChange }) {
   }
   const move = (e) => live && setLive([...live, point(e)])
   const up = () => {
-    if (live) onChange({ ...page, strokes: [...page.strokes, live] })
+    if (live) onChange({ ...page, strokes: [...page.strokes, shape(live, SMOOTHNESS[smooth])] })
     setLive(null)
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
@@ -39,6 +64,13 @@ function Page({ page, onChange }) {
         <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
         <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
         <Button variant="secondary" onClick={() => onChange(newPage())}>Clear</Button>
+        {tool === 'draw' && (
+          <div role="group" aria-label="Smoothness" style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
+            {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
+              <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
+            ))}
+          </div>
+        )}
       </div>
       <div style={{ position: 'relative', border: '1px solid var(--gr-color-border-default)', borderRadius: 8 }}>
         <svg
@@ -57,7 +89,7 @@ function Page({ page, onChange }) {
           ))}
         </svg>
         {pending && (
-          <input
+          <TextField
             autoFocus
             aria-label="Text"
             style={{ position: 'absolute', left: `${(pending[0] / W) * 100}%`, top: `${(pending[1] / H) * 100}%`, transform: 'translateY(-50%)' }}
@@ -73,6 +105,7 @@ function Page({ page, onChange }) {
 export default function NoteEditor({ initial, onBack }) {
   const [id, setId] = useState(initial.id ?? null)
   const [title, setTitle] = useState(initial.title ?? '')
+  const [editingName, setEditingName] = useState(!initial.title)
   const [items, setItems] = useState(initial.items ?? []) // summary: [{ title, pages: [page] }]
   const [newItem, setNewItem] = useState('')
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
@@ -110,18 +143,37 @@ export default function NoteEditor({ initial, onBack }) {
   }
 
   const item = view && items[view.i]
+  // Name shows as plain text; click to edit as an underlined field, blur with a value to go back.
+  const nameStyle = { display: 'block', width: '100%', margin: '16px 0', padding: '4px 0', font: 'inherit', fontSize: '1.25em', fontWeight: 600, color: 'inherit', background: 'transparent', border: 0, textAlign: 'left' }
+  const nameField = editingName ? (
+    <input
+      autoFocus
+      aria-label="Note name"
+      placeholder="Note name"
+      value={title}
+      maxLength={200}
+      onChange={(e) => setTitle(e.target.value)}
+      onBlur={() => title.trim() && setEditingName(false)}
+      onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+      style={{ ...nameStyle, borderBottom: '2px solid currentColor', outline: 'none' }}
+    />
+  ) : (
+    <button type="button" title="Click to rename" onClick={() => setEditingName(true)} style={{ ...nameStyle, cursor: 'text' }}>
+      {title}
+    </button>
+  )
 
   return (
     <div style={{ paddingBottom: 72 }}>
-      <Button variant="secondary" onClick={onBack}>← Notes</Button>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '16px 0' }}>
-        Name
-        <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} style={{ flex: 1, padding: 8 }} />
-      </label>
+      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+        <Button variant="secondary" onClick={onBack}>← Notes</Button>
+      </div>
 
+      {item && nameField}
       {!item ? (
         <section aria-label="Summary">
-          <h2>Summary</h2>
+          <h2 style={{ margin: '12px 0 0' }}>Summary</h2>
+          {nameField}
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {items.map((it, i) => (
               <li key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
@@ -131,7 +183,7 @@ export default function NoteEditor({ initial, onBack }) {
             ))}
           </ul>
           <form onSubmit={addItem} style={{ display: 'flex', gap: 8 }}>
-            <input aria-label="New summary item" placeholder="New summary item" value={newItem} onChange={(e) => setNewItem(e.target.value)} style={{ flex: 1, padding: 8 }} />
+            <TextField aria-label="New summary item" placeholder="New summary item" value={newItem} onChange={(e) => setNewItem(e.target.value)} style={{ flex: 1 }} />
             <Button type="submit">Add item</Button>
           </form>
         </section>

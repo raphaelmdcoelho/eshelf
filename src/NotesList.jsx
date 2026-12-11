@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@grass-ds/react/button'
 
 const REQUEST_TIMEOUT_MS = 8000
 
@@ -18,6 +19,7 @@ export default function NotesList({ onOpen }) {
   const [error, setError] = useState(false)
   const [openId, setOpenId] = useState(null) // note whose color picker is shown
   const [openFailed, setOpenFailed] = useState(false)
+  const [deleteFailed, setDeleteFailed] = useState(false)
 
   useEffect(() => {
     // Cancelled on unmount or after the timeout, so a request can't hang forever.
@@ -60,6 +62,18 @@ export default function NotesList({ onOpen }) {
     }
   }
 
+  const removeNote = async (note) => {
+    if (!confirm(`Delete "${note.title}"? This cannot be undone.`)) return
+    setDeleteFailed(false)
+    try {
+      const res = await fetch(`/api/notes/${note.id}`, { method: 'DELETE', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+      if (!res.ok && res.status !== 404) throw new Error(res.status)
+      setNotes(notes.filter((n) => n.id !== note.id))
+    } catch {
+      setDeleteFailed(true)
+    }
+  }
+
   if (error) return <p role="alert">Could not load notes.</p>
   if (!notes) return <p>Loading notes…</p>
   if (notes.length === 0) return <p>No notes created yet.</p>
@@ -67,9 +81,34 @@ export default function NotesList({ onOpen }) {
   return (
     <>
     {openFailed && <p role="alert">Could not open the note.</p>}
+    {deleteFailed && <p role="alert">Could not delete the note.</p>}
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
       {notes.map((note) => (
-        <li key={note.id}>
+        <li key={note.id} style={{ position: 'relative' }}>
+          <div className="note-actions">
+            <Button
+              variant="secondary"
+              aria-label={`Change color of ${note.title}`}
+              title="Change color"
+              aria-expanded={openId === note.id}
+              onClick={() => setOpenId(openId === note.id ? null : note.id)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-.6-1.2 0-2.5 1.5-2.5H17a4 4 0 0 0 4-4C21 6.500 17 3 12 3z" />
+                <circle cx="7.5" cy="11" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="11" r="1" />
+              </svg>
+            </Button>
+            <Button
+              variant="danger"
+              aria-label={`Delete ${note.title}`}
+              title="Delete note"
+              onClick={() => removeNote(note)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
+              </svg>
+            </Button>
+          </div>
           <button
             type="button"
             onClick={() => openNote(note.id)}
@@ -87,14 +126,6 @@ export default function NotesList({ onOpen }) {
             }}
           >
             {note.title}
-          </button>
-          <button
-            type="button"
-            aria-expanded={openId === note.id}
-            onClick={() => setOpenId(openId === note.id ? null : note.id)}
-            style={{ display: 'block', margin: '8px auto 0', font: 'inherit', fontSize: 12, cursor: 'pointer' }}
-          >
-            Color
           </button>
           {openId === note.id && (
             <div role="group" aria-label="Note color" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>

@@ -27,6 +27,7 @@ if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'conten
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'blue', 'purple']
 const listNotes = db.prepare('SELECT id, title, body, color, created_at FROM notes ORDER BY id DESC')
 const getNote = db.prepare('SELECT id, title, content FROM notes WHERE id = ?')
+const deleteNote = db.prepare('DELETE FROM notes WHERE id = ?')
 const setColor = db.prepare('UPDATE notes SET color = ? WHERE id = ?')
 
 const insertNote = db.prepare('INSERT INTO notes (title, content) VALUES (?, ?)')
@@ -65,6 +66,11 @@ createServer((req, res) => {
       console.error(error)
       return send(res, 500, { error: 'Could not list notes' })
     }
+  }
+  const del = req.method === 'DELETE' && req.url.match(/^\/api\/notes\/(\d+)$/)
+  if (del) {
+    if (!deleteNote.run(Number(del[1])).changes) return send(res, 404, { error: 'Not found' })
+    return send(res, 200, { id: Number(del[1]) })
   }
   const one = req.method === 'GET' && req.url.match(/^\/api\/notes\/(\d+)$/)
   if (one) {
