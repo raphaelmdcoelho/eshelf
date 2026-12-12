@@ -251,9 +251,17 @@ export default function NoteEditor({ initial, onBack }) {
                 Page {p + 1}
               </Button>
             ))}
-            <Button variant="secondary" onClick={() => addPage(view.i)}>+ Page</Button>
           </div>
           <Page key={`${view.i}-${view.p}`} smooth={smooth} tool={tool} page={item.pages[view.p]} onChange={setPage} />
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}>
+            <Button variant="secondary" aria-label="Previous page" disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>←</Button>
+            {/* On the last page, → adds a new page instead of moving. */}
+            <Button
+              variant="secondary"
+              aria-label={view.p === item.pages.length - 1 ? 'Add page' : 'Next page'}
+              onClick={() => (view.p === item.pages.length - 1 ? addPage(view.i) : setView({ ...view, p: view.p + 1 }))}
+            >→</Button>
+          </div>
         </section>
       )}
 
