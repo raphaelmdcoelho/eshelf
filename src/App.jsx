@@ -26,17 +26,21 @@ export default function App() {
           {next === 'dark' ? 'Dark' : 'Light'}
         </Button>
       </nav>
-      <main style={{ padding: 16 }}>
+      <main style={{ padding: 16, paddingBottom: 64 }}>
         {editing ? (
           <NoteEditor key={editing.id} initial={editing} onBack={() => setEditing(null)} />
         ) : (
           <>
-            <p>Your digital bookshelf.</p>
-            <Button onClick={() => setEditing({})}>Add new note</Button>
+            <div style={{ marginBottom: 32 }}>
+              <Button onClick={() => setEditing({})}>Add new note</Button>
+            </div>
             <NotesList onOpen={setEditing} />
           </>
         )}
       </main>
+      <footer style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--gr-color-surface-default)', padding: '12px 16px', borderTop: '1px solid var(--gr-color-border-default)' }}>
+        <p style={{ margin: 0 }}>Your digital bookshelf.</p>
+      </footer>
     </>
   )
 }

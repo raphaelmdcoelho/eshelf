@@ -203,7 +203,7 @@ export default function NoteEditor({ initial, onBack }) {
         </section>
       )}
 
-      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', background: 'Canvas', borderTop: '1px solid var(--gr-color-border-default)' }}>
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', background: 'Canvas', borderTop: '1px solid var(--gr-color-border-default)' }}>
         <span role="status">{status}</span>
         <Button onClick={save}>Save</Button>
       </div>
