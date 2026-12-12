@@ -3,8 +3,6 @@ import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { TextField } from '@grass-ds/react/text-field'
 
-const W = 800
-const H = 500
 const newPage = () => ({ strokes: [], texts: [] })
 
 // Smoothness levels: every point is kept; each pass is a Taubin smooth (shrink step, then an equal-and-opposite inflate step)
@@ -25,14 +23,14 @@ const shape = (stroke, { passes }) => {
   return pts
 }
 
-// One canvas page: freehand strokes and text labels, in SVG so it scales and themes.
+// One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
 function Page({ page, smooth, tool, onChange }) {
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
 
   const point = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
-    return [Math.round(((e.clientX - r.left) * W) / r.width), Math.round(((e.clientY - r.top) * H) / r.height)]
+    return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]
   }
   const down = (e) => {
     if (tool !== 'draw') return
@@ -53,11 +51,10 @@ function Page({ page, smooth, tool, onChange }) {
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
   return (
-    <div>
-      <div style={{ position: 'relative', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
+    <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
+      <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          viewBox={`0 0 ${W} ${H}`}
-          style={{ display: 'block', width: '100%', touchAction: 'none', cursor: tool === 'draw' ? 'crosshair' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'draw' ? 'crosshair' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -74,7 +71,7 @@ function Page({ page, smooth, tool, onChange }) {
           <TextField
             autoFocus
             aria-label="Text"
-            style={{ position: 'absolute', left: `${(pending[0] / W) * 100}%`, top: `${(pending[1] / H) * 100}%`, transform: 'translateY(-50%)' }}
+            style={{ position: 'absolute', left: pending[0], top: pending[1], transform: 'translateY(-50%)' }}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
             onBlur={(e) => commitText(e.target.value)}
           />
@@ -96,6 +93,7 @@ export default function NoteEditor({ initial, onBack }) {
   const [smooth, setSmooth] = useState('smooth')
   const [showSmooth, setShowSmooth] = useState(false)
 
+  const item = view && items[view.i]
   const addItem = (e) => {
     e.preventDefault()
     if (!newItem.trim()) return
@@ -148,8 +146,7 @@ export default function NoteEditor({ initial, onBack }) {
   }, [title, items])
   useEffect(() => persist, [])
 
-  const item = view && items[view.i]
-  // Name shows as plain text; click to edit as an underlined field, blur with a value to go back.
+    // Name shows as plain text; click to edit as an underlined field, blur with a value to go back.
   const nameStyle = { display: 'block', width: '100%', margin: '16px 0', padding: '4px 0', font: 'inherit', fontSize: '1.25em', fontWeight: 600, color: 'inherit', background: 'transparent', border: 0, textAlign: 'left' }
   const nameField = editingName ? (
     <input
@@ -164,13 +161,13 @@ export default function NoteEditor({ initial, onBack }) {
       style={{ ...nameStyle, borderBottom: '2px solid currentColor', outline: 'none' }}
     />
   ) : (
-    <button type="button" title="Click to rename" onClick={() => setEditingName(true)} style={{ ...nameStyle, cursor: 'text' }}>
+    <button type="button" title="Click to rename" onClick={() => setEditingName(true)} style={{ ...nameStyle, width: 'fit-content', cursor: 'text' }}>
       {title}
     </button>
   )
 
   return (
-    <div style={{ paddingBottom: 72 }}>
+    <div className={item ? 'over' : undefined} style={{ paddingBottom: 72 }}>
       <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
         <Breadcrumb.List>
           <Breadcrumb.Item>
@@ -190,7 +187,7 @@ export default function NoteEditor({ initial, onBack }) {
           )}
         </Breadcrumb.List>
       </Breadcrumb>
-      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
+      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
         {!item ? (
           <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
         ) : (
@@ -253,7 +250,7 @@ export default function NoteEditor({ initial, onBack }) {
             ))}
           </div>
           <Page key={`${view.i}-${view.p}`} smooth={smooth} tool={tool} page={item.pages[view.p]} onChange={setPage} />
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 12 }}>
+          <div style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', gap: 8, justifyContent: 'center' }}>
             <Button variant="secondary" aria-label="Previous page" disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>←</Button>
             {/* On the last page, → adds a new page instead of moving. */}
             <Button

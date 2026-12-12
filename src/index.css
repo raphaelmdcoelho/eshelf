@@ -84,3 +84,21 @@ li:focus-within > .note-actions {
     transform: none;
   }
 }
+
+/* Note edit view: the canvas fills the page behind; only real controls catch the pointer. */
+.over {
+  pointer-events: none;
+}
+
+/* Ancestors of the editor would still be the hit target over the canvas behind them. */
+html:has(.over),
+body:has(.over),
+#root:has(.over),
+#root:has(.over) > main {
+  pointer-events: none;
+}
+
+#root:has(.over) > :is(nav, footer),
+.over :is(button, input, dialog, [role='toolbar'], [role='group']) {
+  pointer-events: auto;
+}
