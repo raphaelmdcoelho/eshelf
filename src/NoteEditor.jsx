@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { TextField } from '@grass-ds/react/text-field'
 
@@ -103,7 +103,6 @@ function Page({ page, onChange }) {
 }
 
 export default function NoteEditor({ initial, onBack }) {
-  const [id, setId] = useState(initial.id ?? null)
   const [title, setTitle] = useState(initial.title ?? '')
   const [editingName, setEditingName] = useState(!initial.title)
   const [items, setItems] = useState(initial.items ?? []) // summary: [{ title, pages: [page] }]
@@ -130,23 +129,39 @@ export default function NoteEditor({ initial, onBack }) {
   const setPage = (page) =>
     setItems(items.map((it, i) => (i !== view.i ? it : { ...it, pages: it.pages.map((pg, p) => (p === view.p ? page : pg)) })))
 
-  const save = async () => {
-    if (!title.trim()) return setStatus('Give the note a name first.')
-    setStatus('Saving…')
-    try {
-      const res = await fetch(id ? `/api/notes/${id}` : '/api/notes', {
-        method: id ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, content: { items } }),
-        signal: AbortSignal.timeout(8000),
-      })
-      if (!res.ok) throw new Error(res.status)
-      setId((await res.json()).id)
-      setStatus('Saved.')
-    } catch {
-      setStatus('Could not save.')
-    }
+  // Autosave: debounce edits, serialize requests (so a first POST finishes before the next PUT), flush on leave.
+  const idRef = useRef(initial.id ?? null)
+  const lastSaved = useRef(JSON.stringify([title, items]))
+  const latest = useRef()
+  latest.current = [title, items]
+  const queue = useRef(Promise.resolve())
+  const persist = () => {
+    const snap = JSON.stringify(latest.current)
+    if (snap === lastSaved.current || !latest.current[0].trim()) return
+    lastSaved.current = snap
+    queue.current = queue.current.then(async () => {
+      setStatus('Saving…')
+      try {
+        const res = await fetch(idRef.current ? `/api/notes/${idRef.current}` : '/api/notes', {
+          method: idRef.current ? 'PUT' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: latest.current[0], content: { items: latest.current[1] } }),
+          signal: AbortSignal.timeout(8000),
+        })
+        if (!res.ok) throw new Error(res.status)
+        idRef.current = (await res.json()).id
+        setStatus('Saved.')
+      } catch {
+        lastSaved.current = '' // retry on next change
+        setStatus('Could not save.')
+      }
+    })
   }
+  useEffect(() => {
+    const t = setTimeout(persist, 800)
+    return () => clearTimeout(t)
+  }, [title, items])
+  useEffect(() => persist, [])
 
   const item = view && items[view.i]
   // Name shows as plain text; click to edit as an underlined field, blur with a value to go back.
@@ -226,7 +241,6 @@ export default function NoteEditor({ initial, onBack }) {
 
       <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', background: 'Canvas', borderTop: '1px solid var(--gr-color-border-default)' }}>
         <span role="status">{status}</span>
-        <Button onClick={save}>Save</Button>
       </div>
     </div>
   )
