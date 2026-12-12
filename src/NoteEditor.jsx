@@ -122,6 +122,10 @@ export default function NoteEditor({ initial, onBack }) {
     setItems(items.map((it, n) => (n === i ? { ...it, pages: [...it.pages, newPage()] } : it)))
     setView({ i, p: items[i].pages.length })
   }
+  const removePage = () => {
+    setItems(items.map((it, i) => (i !== view.i ? it : { ...it, pages: it.pages.filter((_, p) => p !== view.p) })))
+    setView({ ...view, p: Math.max(0, view.p - (view.p === item.pages.length - 1 ? 1 : 0)) })
+  }
   const setPage = (page) =>
     setItems(items.map((it, i) => (i !== view.i ? it : { ...it, pages: it.pages.map((pg, p) => (p === view.p ? page : pg)) })))
 
@@ -277,6 +281,11 @@ export default function NoteEditor({ initial, onBack }) {
                   onClick={() => (view.p === item.pages.length - 1 ? addPage(view.i) : setView({ ...view, p: view.p + 1 }))}
                 >Next</Pagination.Link>
               </Pagination.Item>
+              {item.pages.length >= 2 && (
+                <Pagination.Item>
+                  <Button variant="secondary" aria-label="Remove current page" onClick={removePage}>Remove page</Button>
+                </Pagination.Item>
+              )}
             </Pagination.List>
           </Pagination>
         </section>
