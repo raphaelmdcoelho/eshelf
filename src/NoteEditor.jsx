@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
+import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 
 const newPage = () => ({ strokes: [], texts: [] })
@@ -256,22 +257,28 @@ export default function NoteEditor({ initial, onBack }) {
         <section aria-label={item.title}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
             <h2 style={{ margin: 0 }}>{item.title}</h2>
-            {item.pages.map((_, p) => (
-              <Button key={p} variant={p === view.p ? 'primary' : 'secondary'} aria-current={p === view.p} onClick={() => setView({ ...view, p })}>
-                Page {p + 1}
-              </Button>
-            ))}
           </div>
           <Page key={`${view.i}-${view.p}`} smooth={smooth} tool={tool} page={item.pages[view.p]} onChange={setPage} />
-          <div style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', gap: 8, justifyContent: 'center' }}>
-            <Button variant="secondary" aria-label="Previous page" disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>←</Button>
-            {/* On the last page, → adds a new page instead of moving. */}
-            <Button
-              variant="secondary"
-              aria-label={view.p === item.pages.length - 1 ? 'Add page' : 'Next page'}
-              onClick={() => (view.p === item.pages.length - 1 ? addPage(view.i) : setView({ ...view, p: view.p + 1 }))}
-            >→</Button>
-          </div>
+          <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
+            {/* Floats over the canvas, so it needs its own fill. */}
+            <Pagination.List style={{ background: 'Canvas', borderRadius: 8, padding: 4 }}>
+              <Pagination.Item>
+                <Pagination.Link as="button" type="button" aria-label="Previous page" aria-disabled={view.p === 0} disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>Previous</Pagination.Link>
+              </Pagination.Item>
+              <Pagination.Item>
+                <Pagination.Link as="span" aria-current="page">Page {view.p + 1} of {item.pages.length}</Pagination.Link>
+              </Pagination.Item>
+              <Pagination.Item>
+                {/* On the last page, Next adds a new page instead of moving. */}
+                <Pagination.Link
+                  as="button"
+                  type="button"
+                  aria-label={view.p === item.pages.length - 1 ? 'Add page' : 'Next page'}
+                  onClick={() => (view.p === item.pages.length - 1 ? addPage(view.i) : setView({ ...view, p: view.p + 1 }))}
+                >Next</Pagination.Link>
+              </Pagination.Item>
+            </Pagination.List>
+          </Pagination>
         </section>
       )}
 
