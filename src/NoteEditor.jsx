@@ -165,7 +165,7 @@ export default function NoteEditor({ initial, onBack }) {
 
   return (
     <div style={{ paddingBottom: 72 }}>
-      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '-16px 0 0', padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
         <Button variant="secondary" onClick={onBack}>← Notes</Button>
       </div>
 
