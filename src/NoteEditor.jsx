@@ -27,18 +27,28 @@ const shape = (stroke, { passes }) => {
 function Page({ page, smooth, tool, onChange }) {
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
+  const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
+  const [grab, setGrab] = useState(null) // hand drag: pointer + pan at press
 
   const point = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
-    return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]
+    return [Math.round(e.clientX - r.left - pan[0]), Math.round(e.clientY - r.top - pan[1])]
   }
   const down = (e) => {
+    if (tool === 'hand') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return setGrab([e.clientX, e.clientY, ...pan])
+    }
     if (tool !== 'draw') return
     e.currentTarget.setPointerCapture(e.pointerId)
     setLive([point(e)])
   }
-  const move = (e) => live && setLive([...live, point(e)])
+  const move = (e) => {
+    if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
+    live && setLive([...live, point(e)])
+  }
   const up = () => {
+    setGrab(null)
     if (live) onChange({ ...page, strokes: [...page.strokes, shape(live, SMOOTHNESS[smooth])] })
     setLive(null)
   }
@@ -54,24 +64,26 @@ function Page({ page, smooth, tool, onChange }) {
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'draw' ? 'crosshair' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onClick={click}
         >
+          <g transform={`translate(${pan[0]} ${pan[1]})`}>
           {[...page.strokes, ...(live ? [live] : [])].map((s, i) => (
             <polyline key={i} points={pts(s)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           ))}
           {page.texts.map((t, i) => (
             <text key={i} x={t.x} y={t.y} fill="currentColor" fontSize="24">{t.text}</text>
           ))}
+          </g>
         </svg>
         {pending && (
           <TextField
             autoFocus
             aria-label="Text"
-            style={{ position: 'absolute', left: pending[0], top: pending[1], transform: 'translateY(-50%)' }}
+            style={{ position: 'absolute', left: pending[0] + pan[0], top: pending[1] + pan[1], transform: 'translateY(-50%)' }}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
             onBlur={(e) => commitText(e.target.value)}
           />
@@ -192,6 +204,7 @@ export default function NoteEditor({ initial, onBack }) {
           <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
         ) : (
           <>
+            <Button variant={tool === 'hand' ? 'primary' : 'secondary'} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>Hand</Button>
             <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
             <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
             <Button variant="secondary" onClick={() => setPage(newPage())}>Clear</Button>
