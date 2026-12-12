@@ -61,13 +61,14 @@ function Page({ page, smooth, color, tool, onChange }) {
     if (value.trim()) onChange({ ...page, texts: [...page.texts, { x: pending[0], y: pending[1], text: value.trim() }] })
     setPending(null)
   }
+  const erase = (kind, i) => tool === 'erase' && onChange({ ...page, [kind]: page[kind].filter((_, n) => n !== i) })
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
   return (
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : tool === 'erase' ? 'default' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -75,10 +76,14 @@ function Page({ page, smooth, color, tool, onChange }) {
         >
           <g transform={`translate(${pan[0]} ${pan[1]})`}>
           {[...page.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
-            <polyline key={i} points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <g key={i} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              {/* wider invisible copy so thin strokes are easy to hit */}
+              {tool === 'erase' && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
+            </g>
           ))}
           {page.texts.map((t, i) => (
-            <text key={i} x={t.x} y={t.y} fill="currentColor" fontSize="24">{t.text}</text>
+            <text key={i} x={t.x} y={t.y} fill="currentColor" fontSize="24" onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>{t.text}</text>
           ))}
           </g>
         </svg>
@@ -216,6 +221,7 @@ export default function NoteEditor({ initial, onBack }) {
             <Button variant={tool === 'hand' ? 'primary' : 'secondary'} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>Hand</Button>
             <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
             <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
+            <Button variant={tool === 'erase' ? 'primary' : 'secondary'} aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>Eraser</Button>
             <Button variant="secondary" onClick={() => setPage(newPage())}>Clear</Button>
           <Button disabled={tool !== 'draw'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={color} stroke="currentColor" strokeWidth="2" /></svg>
