@@ -10,6 +10,8 @@ const getInitialTheme = () =>
 
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'schedule'
   const [editing, setEditing] = useState(null) // null = list, {} = new note, else the opened note
 
   useEffect(() => {
@@ -27,13 +29,23 @@ export default function App() {
   return (
     <>
       <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--gr-color-surface-raised)', width: '100vw', marginInline: 'calc(50% - 50vw)', boxSizing: 'border-box', borderBottom: '1px solid var(--gr-color-border-default)', borderRadius: '0 0 var(--gr-radius-surface) var(--gr-radius-surface)' }}>
-        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null) }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 72, borderRadius: 4 }} /></a></h1>
-        <Button variant="secondary" onClick={() => setTheme(next)}>
-          {next === 'dark' ? 'Dark' : 'Light'}
-        </Button>
+        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 72, borderRadius: 4 }} /></a></h1>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
+          <Button variant="secondary" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
+          {menuOpen && (
+            <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
+              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Configuration</a>
+              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('schedule') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Schedule</a>
+            </div>
+          )}
+        </div>
       </nav>
       <main style={{ padding: 16, paddingBottom: 64 }}>
-        {editing ? (
+        {view === 'configuration' ? (
+          <Button variant="secondary" onClick={() => setTheme(next)}>
+            {next === 'dark' ? 'Dark' : 'Light'}
+          </Button>
+        ) : view === 'schedule' ? null : editing ? (
           <NoteEditor key={editing.id} initial={editing} onBack={() => setEditing(null)} />
         ) : (
           <>
