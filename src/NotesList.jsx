@@ -27,7 +27,7 @@ function untilt(e) {
   e.currentTarget.style.removeProperty('--ry')
 }
 
-export default function NotesList({ onOpen }) {
+export default function NotesList({ binderId, onOpen }) {
   const [notes, setNotes] = useState(null)
   const [error, setError] = useState(false)
   const [openId, setOpenId] = useState(null) // note whose color picker is shown
@@ -39,13 +39,13 @@ export default function NotesList({ onOpen }) {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
 
-    fetch('/api/notes', { signal })
+    fetch(`/api/notes?binder=${binderId}`, { signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
       .then(setNotes)
       .catch(() => !controller.signal.aborted && setError(true))
 
     return () => controller.abort()
-  }, [])
+  }, [binderId])
 
   // Close the color picker on any click outside its note.
   useEffect(() => {

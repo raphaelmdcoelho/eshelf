@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
+import BindersList from './BindersList.jsx'
 import NotesList from './NotesList.jsx'
 import NoteEditor from './NoteEditor.jsx'
 
@@ -12,6 +13,7 @@ export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'schedule'
+  const [binder, setBinder] = useState(null) // null = binders page, else the opened binder
   const [editing, setEditing] = useState(null) // null = list, {} = new note, else the opened note
 
   useEffect(() => {
@@ -24,13 +26,21 @@ export default function App() {
     document.body.style.background = theme === 'light' ? 'var(--gr-palette-olive-200)' : 'var(--gr-color-surface-sunken)'
   }, [theme])
 
+  // Close the menu on any click outside it.
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = (e) => !e.target.closest('[data-menu]') && setMenuOpen(false)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [menuOpen])
+
   const next = theme === 'dark' ? 'light' : 'dark'
 
   return (
     <>
-      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--gr-color-surface-raised)', width: '100vw', marginInline: 'calc(50% - 50vw)', boxSizing: 'border-box', borderBottom: '1px solid var(--gr-color-border-default)', borderRadius: '0 0 var(--gr-radius-surface) var(--gr-radius-surface)' }}>
-        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 72, borderRadius: 4 }} /></a></h1>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }}>
+      <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--gr-color-surface-raised)', width: '100vw', marginInline: 'calc(50% - 50vw)', boxSizing: 'border-box', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 72, borderRadius: 4 }} /></a></h1>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }} data-menu>
           <Button variant="secondary" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
           {menuOpen && (
             <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
@@ -46,24 +56,38 @@ export default function App() {
             {next === 'dark' ? 'Dark' : 'Light'}
           </Button>
         ) : view === 'schedule' ? null : editing ? (
-          <NoteEditor key={editing.id} initial={editing} onBack={() => setEditing(null)} />
+          <NoteEditor key={editing.id} binderId={binder.id} initial={editing} onBack={() => setEditing(null)} />
+        ) : !binder ? (
+          <>
+            <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+              <Breadcrumb.List>
+                <Breadcrumb.Item>
+                  <Breadcrumb.Link aria-current="page">Binders</Breadcrumb.Link>
+                </Breadcrumb.Item>
+              </Breadcrumb.List>
+            </Breadcrumb>
+            <BindersList onOpen={setBinder} />
+          </>
         ) : (
           <>
             <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
               <Breadcrumb.List>
                 <Breadcrumb.Item>
-                  <Breadcrumb.Link aria-current="page">Notes</Breadcrumb.Link>
+                  <Breadcrumb.Link as="button" type="button" onClick={() => setBinder(null)}>Binders</Breadcrumb.Link>
+                </Breadcrumb.Item>
+                <Breadcrumb.Item>
+                  <Breadcrumb.Link aria-current="page">{binder.title}</Breadcrumb.Link>
                 </Breadcrumb.Item>
               </Breadcrumb.List>
             </Breadcrumb>
             <div style={{ marginBottom: 32 }}>
               <Button onClick={() => setEditing({})}>Add new note</Button>
             </div>
-            <NotesList onOpen={setEditing} />
+            <NotesList binderId={binder.id} onOpen={setEditing} />
           </>
         )}
       </main>
-      <footer style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--gr-color-surface-raised)', padding: '12px 16px', borderTop: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface) var(--gr-radius-surface) 0 0' }}>
+      <footer style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--gr-color-surface-raised)', padding: '12px 16px', borderTop: '1px solid var(--gr-color-border-default)' }}>
         <p style={{ margin: 0 }}>Your digital bookshelf.</p>
       </footer>
     </>

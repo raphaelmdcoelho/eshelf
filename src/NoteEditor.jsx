@@ -101,7 +101,7 @@ function Page({ page, smooth, color, tool, onChange }) {
   )
 }
 
-export default function NoteEditor({ initial, onBack }) {
+export default function NoteEditor({ initial, binderId, onBack }) {
   const [title, setTitle] = useState(initial.title ?? '')
   const [editingName, setEditingName] = useState(!initial.title)
   const [items, setItems] = useState(initial.items ?? []) // summary: [{ title, pages: [page] }]
@@ -155,7 +155,7 @@ export default function NoteEditor({ initial, onBack }) {
         const res = await fetch(idRef.current ? `/api/notes/${idRef.current}` : '/api/notes', {
           method: idRef.current ? 'PUT' : 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: latest.current[0], content: { items: latest.current[1] } }),
+          body: JSON.stringify({ binderId, title: latest.current[0], content: { items: latest.current[1] } }),
           signal: AbortSignal.timeout(8000),
         })
         if (!res.ok) throw new Error(res.status)
