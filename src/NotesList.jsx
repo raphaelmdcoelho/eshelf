@@ -14,6 +14,19 @@ const COLORS = {
   purple: '#e9d5ff',
 }
 
+// Tilt toward the cursor: max 12deg, set as CSS vars so React doesn't re-render.
+function tilt(e) {
+  const el = e.currentTarget
+  const r = el.getBoundingClientRect()
+  el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 24}deg`)
+  el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 24}deg`)
+}
+
+function untilt(e) {
+  e.currentTarget.style.removeProperty('--rx')
+  e.currentTarget.style.removeProperty('--ry')
+}
+
 export default function NotesList({ onOpen }) {
   const [notes, setNotes] = useState(null)
   const [error, setError] = useState(false)
@@ -83,10 +96,13 @@ export default function NotesList({ onOpen }) {
     {openFailed && <p role="alert">Could not open the note.</p>}
     {deleteFailed && <p role="alert">Could not delete the note.</p>}
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
-      {notes.map((note) => (
-        <li key={note.id} style={{ position: 'relative' }}>
+      {notes.map((note, i) => (
+        <li key={note.id} className="note-item" style={{ position: 'relative', '--i': i }}>
           <button
             type="button"
+            className="note-card"
+            onMouseMove={tilt}
+            onMouseLeave={untilt}
             onClick={() => openNote(note.id)}
             style={{
               width: '100%',

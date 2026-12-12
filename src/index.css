@@ -47,3 +47,38 @@ li:focus-within > .note-actions {
     opacity: 1;
   }
 }
+
+/* Note card motion: staggered rise-in on load, lift and cursor-following tilt on hover. */
+.note-item {
+  animation: note-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i) * 60ms);
+}
+
+.note-card {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s;
+}
+
+.note-card:hover,
+.note-card:focus-visible {
+  transform: perspective(600px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-6px) scale(1.03);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.25);
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-item,
+  .note-card {
+    animation: none;
+    transition: none;
+  }
+  .note-card:hover,
+  .note-card:focus-visible {
+    transform: none;
+  }
+}
