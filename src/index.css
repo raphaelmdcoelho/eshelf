@@ -23,14 +23,12 @@ p {
   margin: 0;
 }
 
-/* Note card actions: icon buttons on the card's side, shown on hover or keyboard focus. */
+/* Note card actions: icon buttons in a row below the card, shown on hover or keyboard focus. */
 .note-actions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   gap: 6px;
+  margin-top: 8px;
   opacity: 0;
   transition: opacity 0.15s;
 }

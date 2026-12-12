@@ -85,6 +85,24 @@ export default function NotesList({ onOpen }) {
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
       {notes.map((note) => (
         <li key={note.id} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => openNote(note.id)}
+            style={{
+              width: '100%',
+              minHeight: 100,
+              padding: 16,
+              border: '1px solid rgba(0,0,0,.15)',
+              borderRadius: 8,
+              background: COLORS[note.color] ?? COLORS.default,
+              color: '#111',
+              font: 'inherit',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {note.title}
+          </button>
           <div className="note-actions">
             <Button
               variant="secondary"
@@ -109,24 +127,6 @@ export default function NotesList({ onOpen }) {
               </svg>
             </Button>
           </div>
-          <button
-            type="button"
-            onClick={() => openNote(note.id)}
-            style={{
-              width: '100%',
-              minHeight: 100,
-              padding: 16,
-              border: '1px solid rgba(0,0,0,.15)',
-              borderRadius: 8,
-              background: COLORS[note.color] ?? COLORS.default,
-              color: '#111',
-              font: 'inherit',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            {note.title}
-          </button>
           {openId === note.id && (
             <div role="group" aria-label="Note color" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
               {Object.entries(COLORS).map(([name, hex]) => (
