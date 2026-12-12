@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import { Tabs } from '@grass-ds/react/tabs'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import BindersList from './BindersList.jsx'
 import NotesList from './NotesList.jsx'
@@ -65,21 +66,32 @@ export default function App() {
           <PageEditor key={pageEditing.id} initial={pageEditing} onBack={() => setPageEditing(null)} />
         ) : !binder ? (
           <>
-            <div role="tablist" style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
-              {[['binded', 'Binded'], ['unbinded', 'Unbinded']].map(([k, label]) => (
-                <Button key={k} role="tab" aria-selected={tab === k} variant={tab === k ? 'primary' : 'secondary'} onClick={() => setTab(k)}>{label}</Button>
-              ))}
-            </div>
-            {tab === 'unbinded' ? <PagesList onOpen={setPageEditing} /> : <>
-            <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
-              <Breadcrumb.List>
-                <Breadcrumb.Item>
-                  <Breadcrumb.Link aria-current="page">Binders</Breadcrumb.Link>
-                </Breadcrumb.Item>
-              </Breadcrumb.List>
-            </Breadcrumb>
-            <BindersList onOpen={setBinder} />
-            </>}
+            <Tabs value={tab} onValueChange={setTab}>
+              <Tabs.List aria-label="Home" style={{ marginBottom: 16 }}>
+                <Tabs.Tab value="binded">Binded</Tabs.Tab>
+                <Tabs.Tab value="unbinded">Unbinded</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="binded">
+                <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+                  <Breadcrumb.List>
+                    <Breadcrumb.Item>
+                      <Breadcrumb.Link aria-current="page">Binders</Breadcrumb.Link>
+                    </Breadcrumb.Item>
+                  </Breadcrumb.List>
+                </Breadcrumb>
+                <BindersList onOpen={setBinder} />
+              </Tabs.Panel>
+              <Tabs.Panel value="unbinded">
+                <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+                  <Breadcrumb.List>
+                    <Breadcrumb.Item>
+                      <Breadcrumb.Link aria-current="page">Pages</Breadcrumb.Link>
+                    </Breadcrumb.Item>
+                  </Breadcrumb.List>
+                </Breadcrumb>
+                <PagesList onOpen={setPageEditing} />
+              </Tabs.Panel>
+            </Tabs>
           </>
         ) : (
           <>

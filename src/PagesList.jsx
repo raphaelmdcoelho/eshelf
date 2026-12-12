@@ -74,7 +74,7 @@ export default function PagesList({ onOpen }) {
           {pages.map((p, i) => (
             <li key={p.id} className="note-item" style={{ '--i': i }}>
               <button type="button" onClick={() => open(p.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
-                <img src="/page.png" alt="" style={{ width: '60%', display: 'block', margin: '0 auto' }} />
+                <img src="/page.png" alt="" style={{ width: '100%', display: 'block' }} />
                 <span style={{ fontWeight: 600 }}>{p.title}</span>
               </button>
               <div className="note-actions">
