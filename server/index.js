@@ -41,6 +41,18 @@ if (db.prepare('SELECT 1 FROM notes WHERE binder_id IS NULL').get()) {
   db.prepare('UPDATE notes SET binder_id = ? WHERE binder_id IS NULL').run(id)
 }
 
+db.exec(`CREATE TABLE IF NOT EXISTS pages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL DEFAULT '{}'
+)`)
+const listPages = db.prepare('SELECT id, title FROM pages ORDER BY id DESC')
+const getPage = db.prepare('SELECT id, title, content FROM pages WHERE id = ?')
+const insertPage = db.prepare('INSERT INTO pages (title, content) VALUES (?, ?)')
+const updatePage = db.prepare('UPDATE pages SET title = ?, content = ? WHERE id = ?')
+const deletePage = db.prepare('DELETE FROM pages WHERE id = ?')
+const listAllNotes = db.prepare('SELECT n.id, n.title, b.title AS binder FROM notes n JOIN binders b ON b.id = n.binder_id ORDER BY b.id DESC, n.id DESC')
+
 const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'blue', 'purple']
 const listNotes = db.prepare('SELECT id, title, body, color, created_at FROM notes WHERE binder_id = ? ORDER BY id DESC')
 const listBinders = db.prepare('SELECT id, title, color FROM binders ORDER BY id DESC')
@@ -103,6 +115,31 @@ createServer((req, res) => {
     deleteBinderNotes.run(Number(binder[1]))
     if (!deleteBinder.run(Number(binder[1])).changes) return send(res, 404, { error: 'Not found' })
     return send(res, 200, { id: Number(binder[1]) })
+  }
+
+  if (req.method === 'GET' && req.url === '/api/notes') return send(res, 200, listAllNotes.all())
+  if (req.method === 'GET' && req.url === '/api/pages') return send(res, 200, listPages.all())
+  if (req.method === 'POST' && req.url === '/api/pages') {
+    return readJson(req, res, (b) => {
+      if (!validTitle(b)) return send(res, 400, { error: 'Invalid page' })
+      send(res, 201, { id: Number(insertPage.run(b.title.trim(), '{"strokes":[],"texts":[]}').lastInsertRowid) })
+    })
+  }
+  const pg = req.url.match(/^\/api\/pages\/(\d+)$/)
+  if (pg && req.method === 'GET') {
+    const row = getPage.get(Number(pg[1]))
+    return row ? send(res, 200, { ...row, content: JSON.parse(row.content) }) : send(res, 404, { error: 'Not found' })
+  }
+  if (pg && req.method === 'PUT') {
+    return readJson(req, res, (b) => {
+      if (!validNote(b)) return send(res, 400, { error: 'Invalid page' })
+      if (!updatePage.run(b.title.trim(), JSON.stringify(b.content), Number(pg[1])).changes) return send(res, 404, { error: 'Not found' })
+      send(res, 200, { id: Number(pg[1]) })
+    })
+  }
+  if (pg && req.method === 'DELETE') {
+    if (!deletePage.run(Number(pg[1])).changes) return send(res, 404, { error: 'Not found' })
+    return send(res, 200, { id: Number(pg[1]) })
   }
 
   const list = req.method === 'GET' && req.url.match(/^\/api\/notes\?binder=(\d+)$/)

@@ -27,7 +27,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-function Page({ page, smooth, color, tool, onChange }) {
+export function Page({ page, smooth, color, tool, onChange }) {
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
@@ -101,6 +101,49 @@ function Page({ page, smooth, color, tool, onChange }) {
   )
 }
 
+const TOOLBAR = { display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }
+
+// Drawing controls shared by the note and unbound-page editors: toolbar (children go at its right end), then option rows.
+export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onClear, children }) {
+  const [showSmooth, setShowSmooth] = useState(false)
+  const [showColor, setShowColor] = useState(false)
+  return (
+    <>
+      <div role="toolbar" aria-label="Note toolbar" style={TOOLBAR}>
+            <Button variant={tool === 'hand' ? 'primary' : 'secondary'} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>Hand</Button>
+            <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
+            <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
+            <Button variant={tool === 'erase' ? 'primary' : 'secondary'} aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>Eraser</Button>
+            <Button variant="secondary" onClick={onClear}>Clear</Button>
+          <Button disabled={tool !== 'draw'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={color} stroke="currentColor" strokeWidth="2" /></svg>
+          </Button>
+          <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
+          </Button>
+        {children}
+      </div>
+      {showSmooth && tool === 'draw' && (
+        <div role="group" aria-label="Smoothness options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+          {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
+            <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
+          ))}
+        </div>
+      )}
+
+      {showColor && tool === 'draw' && (
+        <div role="group" aria-label="Stroke color options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+          {Object.entries(COLORS).map(([c, label]) => (
+            <Button key={c} variant={color === c ? 'primary' : 'secondary'} aria-pressed={color === c} aria-label={label} title={label} onClick={() => setColor(c)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={c} stroke="currentColor" strokeWidth="2" /></svg>
+            </Button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
 export default function NoteEditor({ initial, binderId, onBack }) {
   const [title, setTitle] = useState(initial.title ?? '')
   const [editingName, setEditingName] = useState(!initial.title)
@@ -111,9 +154,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
-  const [showSmooth, setShowSmooth] = useState(false)
   const [color, setColor] = useState('currentColor')
-  const [showColor, setShowColor] = useState(false)
 
   const item = view && items[view.i]
   const addItem = (e) => {
@@ -231,43 +272,13 @@ export default function NoteEditor({ initial, binderId, onBack }) {
           />
         </label>
       )}
-      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
-        {!item ? (
+      {item ? (
+        <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setPage(newPage()) }} />
+      ) : (
+        <div role="toolbar" aria-label="Note toolbar" style={TOOLBAR}>
           <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
-        ) : (
-          <>
-            <Button variant={tool === 'hand' ? 'primary' : 'secondary'} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>Hand</Button>
-            <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
-            <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
-            <Button variant={tool === 'erase' ? 'primary' : 'secondary'} aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>Eraser</Button>
-            <Button variant="secondary" onClick={() => setPage(newPage())}>Clear</Button>
-          <Button disabled={tool !== 'draw'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={color} stroke="currentColor" strokeWidth="2" /></svg>
-          </Button>
-          <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
-          </Button>
-          </>
-        )}
-      </div>
-      {item && showSmooth && tool === 'draw' && (
-        <div role="group" aria-label="Smoothness options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
-          {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
-            <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
-          ))}
         </div>
       )}
-
-      {item && showColor && tool === 'draw' && (
-        <div role="group" aria-label="Stroke color options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
-          {Object.entries(COLORS).map(([c, label]) => (
-            <Button key={c} variant={color === c ? 'primary' : 'secondary'} aria-pressed={color === c} aria-label={label} title={label} onClick={() => setColor(c)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={c} stroke="currentColor" strokeWidth="2" /></svg>
-            </Button>
-          ))}
-        </div>
-      )}
-
       {adding && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={addItem} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

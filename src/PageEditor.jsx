@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@grass-ds/react/button'
+import { Breadcrumb } from '@grass-ds/react/breadcrumb'
+import { Page, Tools } from './NoteEditor.jsx'
+
+const T = () => AbortSignal.timeout(8000)
+const J = { 'Content-Type': 'application/json' }
+const ok = (res) => (res.ok ? res : Promise.reject(new Error(res.status)))
+
+// An unbound page: a single canvas with a display name, autosaved. "Add to note" moves it into a note as a new item.
+export default function PageEditor({ initial, onBack }) {
+  const [title, setTitle] = useState(initial.title)
+  const [content, setContent] = useState(initial.content)
+  const [tool, setTool] = useState('draw')
+  const [smooth, setSmooth] = useState('smooth')
+  const [color, setColor] = useState('currentColor')
+  const [status, setStatus] = useState('')
+  const [notes, setNotes] = useState(null) // null = dialog closed
+  const [noteId, setNoteId] = useState('')
+
+  const latest = useRef()
+  latest.current = { title, content }
+  const lastSaved = useRef(JSON.stringify(latest.current))
+  const persist = () => {
+    const snap = JSON.stringify(latest.current)
+    if (snap === lastSaved.current || !title.trim()) return
+    lastSaved.current = snap
+    fetch(`/api/pages/${initial.id}`, { method: 'PUT', headers: J, body: snap, signal: T() })
+      .then(ok)
+      .then(() => setStatus('Saved.'))
+      .catch(() => { lastSaved.current = ''; setStatus('Could not save.') })
+  }
+  useEffect(() => {
+    const t = setTimeout(persist, 800)
+    return () => clearTimeout(t)
+  }, [title, content])
+  useEffect(() => persist, [])
+
+  const openDialog = () =>
+    fetch('/api/notes', { signal: T() }).then(ok).then((r) => r.json()).then((n) => { setNotes(n); setNoteId(n[0]?.id ?? '') }).catch(() => setStatus('Could not load notes.'))
+
+  const addToNote = async (e) => {
+    e.preventDefault()
+    try {
+      const note = await fetch(`/api/notes/${noteId}`, { signal: T() }).then(ok).then((r) => r.json())
+      const items = [...(note.content.items ?? []), { title: title.trim(), pages: [content] }]
+      await fetch(`/api/notes/${noteId}`, { method: 'PUT', headers: J, body: JSON.stringify({ title: note.title, content: { ...note.content, items } }), signal: T() }).then(ok)
+      lastSaved.current = JSON.stringify(latest.current) // nothing left to autosave
+      await fetch(`/api/pages/${initial.id}`, { method: 'DELETE', signal: T() })
+      onBack()
+    } catch {
+      setStatus('Could not add to note.')
+    }
+  }
+
+  return (
+    <div className="over" style={{ paddingBottom: 72 }}>
+      <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+        <Breadcrumb.List>
+          <Breadcrumb.Item>
+            <Breadcrumb.Link as="button" type="button" onClick={onBack}>Unbinded</Breadcrumb.Link>
+          </Breadcrumb.Item>
+          <Breadcrumb.Item>
+            <Breadcrumb.Link aria-current="page">{title || 'Page'}</Breadcrumb.Link>
+          </Breadcrumb.Item>
+        </Breadcrumb.List>
+      </Breadcrumb>
+      <label style={{ display: 'flex', flexDirection: 'column', marginBottom: 16, textAlign: 'left', lineHeight: 1 }}>
+        Page Name
+        <input
+          value={title}
+          maxLength={200}
+          aria-label="Page name"
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={() => !title.trim() && setTitle(initial.title)}
+          style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid currentColor', width: '100%' }}
+        />
+      </label>
+      <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [] }) }}>
+        <Button onClick={openDialog}>Add to note</Button>
+      </Tools>
+      <Page smooth={smooth} color={color} tool={tool} page={content} onChange={setContent} />
+      {notes && (
+        <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="add-to-note" onClose={() => setNotes(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
+          <form onSubmit={addToNote} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <h2 id="add-to-note" style={{ margin: 0 }}>Add to note</h2>
+            {notes.length === 0 ? <p>No notes yet. Create one in a binder first.</p> : (
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                Note
+                <select value={noteId} onChange={(e) => setNoteId(e.target.value)} style={{ font: 'inherit', padding: 8, borderRadius: 'var(--gr-radius-surface)' }}>
+                  {notes.map((n) => <option key={n.id} value={n.id}>{n.binder} / {n.title}</option>)}
+                </select>
+              </label>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button type="button" variant="secondary" onClick={() => setNotes(null)}>Cancel</Button>
+              <Button type="submit" disabled={!notes.length}>Add</Button>
+            </div>
+          </form>
+        </dialog>
+      )}
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', justifyContent: 'flex-end', padding: '12px 16px', background: 'Canvas', borderTop: '1px solid var(--gr-color-border-default)' }}>
+        <span role="status">{status}</span>
+      </div>
+    </div>
+  )
+}

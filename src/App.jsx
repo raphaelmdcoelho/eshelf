@@ -3,6 +3,8 @@ import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import BindersList from './BindersList.jsx'
 import NotesList from './NotesList.jsx'
+import PagesList from './PagesList.jsx'
+import PageEditor from './PageEditor.jsx'
 import NoteEditor from './NoteEditor.jsx'
 
 const getInitialTheme = () =>
@@ -14,6 +16,8 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'schedule'
   const [binder, setBinder] = useState(null) // null = binders page, else the opened binder
+  const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded'
+  const [pageEditing, setPageEditing] = useState(null) // an unbound page being edited
   const [editing, setEditing] = useState(null) // null = list, {} = new note, else the opened note
 
   useEffect(() => {
@@ -39,7 +43,7 @@ export default function App() {
   return (
     <>
       <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px', background: 'var(--gr-color-surface-raised)', width: '100vw', marginInline: 'calc(50% - 50vw)', boxSizing: 'border-box', borderBottom: '1px solid var(--gr-color-border-default)' }}>
-        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 72, borderRadius: 4 }} /></a></h1>
+        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null); setPageEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 72, borderRadius: 4 }} /></a></h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }} data-menu>
           <Button variant="secondary" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
           {menuOpen && (
@@ -57,8 +61,16 @@ export default function App() {
           </Button>
         ) : view === 'schedule' ? null : editing ? (
           <NoteEditor key={editing.id} binderId={binder.id} initial={editing} onBack={() => setEditing(null)} />
+        ) : pageEditing && !binder ? (
+          <PageEditor key={pageEditing.id} initial={pageEditing} onBack={() => setPageEditing(null)} />
         ) : !binder ? (
           <>
+            <div role="tablist" style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
+              {[['binded', 'Binded'], ['unbinded', 'Unbinded']].map(([k, label]) => (
+                <Button key={k} role="tab" aria-selected={tab === k} variant={tab === k ? 'primary' : 'secondary'} onClick={() => setTab(k)}>{label}</Button>
+              ))}
+            </div>
+            {tab === 'unbinded' ? <PagesList onOpen={setPageEditing} /> : <>
             <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
               <Breadcrumb.List>
                 <Breadcrumb.Item>
@@ -67,6 +79,7 @@ export default function App() {
               </Breadcrumb.List>
             </Breadcrumb>
             <BindersList onOpen={setBinder} />
+            </>}
           </>
         ) : (
           <>
