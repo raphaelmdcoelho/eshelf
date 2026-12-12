@@ -93,7 +93,7 @@ export default function NotesList({ onOpen }) {
               minHeight: 100,
               padding: 16,
               border: '1px solid rgba(0,0,0,.15)',
-              borderRadius: 8,
+              borderRadius: 'var(--gr-radius-surface)',
               background: COLORS[note.color] ?? COLORS.default,
               color: '#111',
               font: 'inherit',

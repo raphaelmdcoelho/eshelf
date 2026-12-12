@@ -12,9 +12,9 @@
     "server": "node server/index.js"
   },
   "dependencies": {
-    "@grass-ds/css": "^1.1.0",
-    "@grass-ds/react": "^1.1.0",
-    "@grass-ds/tokens": "^1.1.0",
+    "@grass-ds/css": "^1.2.0",
+    "@grass-ds/react": "^1.2.0",
+    "@grass-ds/tokens": "^1.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

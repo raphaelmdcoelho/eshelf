@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { TextField } from '@grass-ds/react/text-field'
 
 const W = 800
@@ -25,8 +26,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page: freehand strokes and text labels, in SVG so it scales and themes.
-function Page({ page, smooth, onChange }) {
-  const [tool, setTool] = useState('draw')
+function Page({ page, smooth, tool, onChange }) {
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
 
@@ -54,12 +54,7 @@ function Page({ page, smooth, onChange }) {
 
   return (
     <div>
-      <div role="group" aria-label="Tool" style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-        <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
-        <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
-        <Button variant="secondary" onClick={() => onChange(newPage())}>Clear</Button>
-      </div>
-      <div style={{ position: 'relative', border: '1px solid var(--gr-color-border-default)', borderRadius: 8 }}>
+      <div style={{ position: 'relative', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           style={{ display: 'block', width: '100%', touchAction: 'none', cursor: tool === 'draw' ? 'crosshair' : 'text' }}
@@ -95,6 +90,7 @@ export default function NoteEditor({ initial, onBack }) {
   const [items, setItems] = useState(initial.items ?? []) // summary: [{ title, pages: [page] }]
   const [newItem, setNewItem] = useState('')
   const [adding, setAdding] = useState(false)
+  const [tool, setTool] = useState('draw')
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
@@ -175,15 +171,37 @@ export default function NoteEditor({ initial, onBack }) {
 
   return (
     <div style={{ paddingBottom: 72 }}>
-      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '-16px 0 0', padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
-        <Button variant="secondary" onClick={onBack}>← Notes</Button>
-        {item && <Button variant="secondary" onClick={() => setView(null)}>← Summary</Button>}
+      <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+        <Breadcrumb.List>
+          <Breadcrumb.Item>
+            <Breadcrumb.Link as="button" type="button" onClick={onBack}>Notes</Breadcrumb.Link>
+          </Breadcrumb.Item>
+          <Breadcrumb.Item>
+            {item ? (
+              <Breadcrumb.Link as="button" type="button" onClick={() => setView(null)}>{title || 'New note'}</Breadcrumb.Link>
+            ) : (
+              <Breadcrumb.Link aria-current="page">{title || 'New note'}</Breadcrumb.Link>
+            )}
+          </Breadcrumb.Item>
+          {item && (
+            <Breadcrumb.Item>
+              <Breadcrumb.Link aria-current="page">{item.title}</Breadcrumb.Link>
+            </Breadcrumb.Item>
+          )}
+        </Breadcrumb.List>
+      </Breadcrumb>
+      <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
         {!item ? (
           <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
         ) : (
+          <>
+            <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
+            <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
+            <Button variant="secondary" onClick={() => setPage(newPage())}>Clear</Button>
           <Button variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)} style={{ marginLeft: 'auto' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
           </Button>
+          </>
         )}
       </div>
       {item && showSmooth && (
@@ -195,7 +213,7 @@ export default function NoteEditor({ initial, onBack }) {
       )}
 
       {adding && (
-        <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 8, background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
+        <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={addItem} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             <h2 id="item-info-title" style={{ margin: 0 }}>Item information</h2>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -235,7 +253,7 @@ export default function NoteEditor({ initial, onBack }) {
             ))}
             <Button variant="secondary" onClick={() => addPage(view.i)}>+ Page</Button>
           </div>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} tool={tool} page={item.pages[view.p]} onChange={setPage} />
         </section>
       )}
 
