@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import NotesList from './NotesList.jsx'
 import NoteEditor from './NoteEditor.jsx'
 
@@ -27,10 +28,27 @@ export default function App() {
         </Button>
       </nav>
       <main style={{ padding: 16, paddingBottom: 64 }}>
+        <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+          <Breadcrumb.List>
+            <Breadcrumb.Item>
+              {editing ? (
+                <Breadcrumb.Link as="button" type="button" onClick={() => setEditing(null)}>Notes</Breadcrumb.Link>
+              ) : (
+                <Breadcrumb.Link aria-current="page">Notes</Breadcrumb.Link>
+              )}
+            </Breadcrumb.Item>
+            {editing && (
+              <Breadcrumb.Item>
+                <Breadcrumb.Link aria-current="page">{editing.title || 'New note'}</Breadcrumb.Link>
+              </Breadcrumb.Item>
+            )}
+          </Breadcrumb.List>
+        </Breadcrumb>
         {editing ? (
           <NoteEditor key={editing.id} initial={editing} onBack={() => setEditing(null)} />
         ) : (
           <>
+            <img src="/eshelf-logo.png" alt="EShelf" style={{ display: 'block', height: 200, margin: '0 auto 24px', borderRadius: 8 }} />
             <div style={{ marginBottom: 32 }}>
               <Button onClick={() => setEditing({})}>Add new note</Button>
             </div>

@@ -6,33 +6,27 @@ const W = 800
 const H = 500
 const newPage = () => ({ strokes: [], texts: [] })
 
-// Smoothness levels: keep points at least `gap` apart, then round the corners `passes` times (Chaikin).
+// Smoothness levels: every point is kept; each pass is a Taubin smooth (shrink step, then an equal-and-opposite inflate step)
+// that averages neighbours without shrinking the path. Endpoints stay fixed.
 const SMOOTHNESS = {
-  angular: { label: 'Angular', gap: 40, passes: 0 },
-  smooth: { label: 'Smooth', gap: 16, passes: 1 },
-  silky: { label: 'Very smooth', gap: 24, passes: 3 },
+  angular: { label: 'Angular', passes: 0 },
+  smooth: { label: 'Smooth', passes: 2 },
+  softer: { label: 'Softer', passes: 4 },
+  silky: { label: 'Very smooth', passes: 8 },
+  glass: { label: 'Ultra smooth', passes: 16 },
 }
-const shape = (stroke, { gap, passes }) => {
-  const last = stroke[stroke.length - 1]
-  const kept = [stroke[0]]
-  for (const p of stroke) if (Math.hypot(p[0] - kept.at(-1)[0], p[1] - kept.at(-1)[1]) >= gap) kept.push(p)
-  if (kept.at(-1) !== last) kept.push(last)
-  let pts = kept
-  for (let n = 0; n < passes && pts.length > 2; n++) {
-    const out = [pts[0]]
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [a, b] = [pts[i], pts[i + 1]]
-      out.push([Math.round(0.75 * a[0] + 0.25 * b[0]), Math.round(0.75 * a[1] + 0.25 * b[1])], [Math.round(0.25 * a[0] + 0.75 * b[0]), Math.round(0.25 * a[1] + 0.75 * b[1])])
-    }
-    pts = [...out, last]
-  }
+const LAMBDA = 0.5
+const MU = -0.53 // slightly stronger than LAMBDA so the inflate step cancels the shrink
+const step = (pts, f) => pts.map((p, i) => (i === 0 || i === pts.length - 1 ? p : [0, 1].map((k) => p[k] + f * ((pts[i - 1][k] + pts[i + 1][k]) / 2 - p[k]))))
+const shape = (stroke, { passes }) => {
+  let pts = stroke
+  if (stroke.length > 2) for (let n = 0; n < passes; n++) pts = step(step(pts, LAMBDA), MU)
   return pts
 }
 
 // One canvas page: freehand strokes and text labels, in SVG so it scales and themes.
-function Page({ page, onChange }) {
+function Page({ page, smooth, onChange }) {
   const [tool, setTool] = useState('draw')
-  const [smooth, setSmooth] = useState('smooth')
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
 
@@ -64,13 +58,6 @@ function Page({ page, onChange }) {
         <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
         <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
         <Button variant="secondary" onClick={() => onChange(newPage())}>Clear</Button>
-        {tool === 'draw' && (
-          <div role="group" aria-label="Smoothness" style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
-            {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
-              <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
-            ))}
-          </div>
-        )}
       </div>
       <div style={{ position: 'relative', border: '1px solid var(--gr-color-border-default)', borderRadius: 8 }}>
         <svg
@@ -110,6 +97,8 @@ export default function NoteEditor({ initial, onBack }) {
   const [adding, setAdding] = useState(false)
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
+  const [smooth, setSmooth] = useState('smooth')
+  const [showSmooth, setShowSmooth] = useState(false)
 
   const addItem = (e) => {
     e.preventDefault()
@@ -188,10 +177,22 @@ export default function NoteEditor({ initial, onBack }) {
     <div style={{ paddingBottom: 72 }}>
       <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '-16px 0 0', padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
         <Button variant="secondary" onClick={onBack}>← Notes</Button>
-        {!item && (
+        {item && <Button variant="secondary" onClick={() => setView(null)}>← Summary</Button>}
+        {!item ? (
           <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
+        ) : (
+          <Button variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)} style={{ marginLeft: 'auto' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
+          </Button>
         )}
       </div>
+      {item && showSmooth && (
+        <div role="group" aria-label="Smoothness options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+          {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
+            <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
+          ))}
+        </div>
+      )}
 
       {adding && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 8, background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
@@ -226,7 +227,6 @@ export default function NoteEditor({ initial, onBack }) {
       ) : (
         <section aria-label={item.title}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-            <Button variant="secondary" onClick={() => setView(null)}>← Summary</Button>
             <h2 style={{ margin: 0 }}>{item.title}</h2>
             {item.pages.map((_, p) => (
               <Button key={p} variant={p === view.p ? 'primary' : 'secondary'} aria-current={p === view.p} onClick={() => setView({ ...view, p })}>
@@ -235,7 +235,7 @@ export default function NoteEditor({ initial, onBack }) {
             ))}
             <Button variant="secondary" onClick={() => addPage(view.i)}>+ Page</Button>
           </div>
-          <Page key={`${view.i}-${view.p}`} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} page={item.pages[view.p]} onChange={setPage} />
         </section>
       )}
 
