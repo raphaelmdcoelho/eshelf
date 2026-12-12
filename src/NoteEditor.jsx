@@ -108,6 +108,7 @@ export default function NoteEditor({ initial, onBack }) {
   const [editingName, setEditingName] = useState(!initial.title)
   const [items, setItems] = useState(initial.items ?? []) // summary: [{ title, pages: [page] }]
   const [newItem, setNewItem] = useState('')
+  const [adding, setAdding] = useState(false)
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
 
@@ -116,6 +117,11 @@ export default function NoteEditor({ initial, onBack }) {
     if (!newItem.trim()) return
     setItems([...items, { title: newItem.trim(), pages: [newPage()] }])
     setNewItem('')
+    setAdding(false)
+  }
+  const cancelAdd = () => {
+    setNewItem('')
+    setAdding(false)
   }
   const addPage = (i) => {
     setItems(items.map((it, n) => (n === i ? { ...it, pages: [...it.pages, newPage()] } : it)))
@@ -167,7 +173,26 @@ export default function NoteEditor({ initial, onBack }) {
     <div style={{ paddingBottom: 72 }}>
       <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '-16px 0 0', padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
         <Button variant="secondary" onClick={onBack}>← Notes</Button>
+        {!item && (
+          <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
+        )}
       </div>
+
+      {adding && (
+        <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 8, background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
+          <form onSubmit={addItem} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <h2 id="item-info-title" style={{ margin: 0 }}>Item information</h2>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              Item Name
+              <TextField autoFocus value={newItem} onChange={(e) => setNewItem(e.target.value)} />
+            </label>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <Button type="button" variant="secondary" onClick={cancelAdd}>Cancel</Button>
+              <Button type="submit">Save</Button>
+            </div>
+          </form>
+        </dialog>
+      )}
 
       {item && nameField}
       {!item ? (
@@ -182,10 +207,6 @@ export default function NoteEditor({ initial, onBack }) {
               </li>
             ))}
           </ul>
-          <form onSubmit={addItem} style={{ display: 'flex', gap: 8 }}>
-            <TextField aria-label="New summary item" placeholder="New summary item" value={newItem} onChange={(e) => setNewItem(e.target.value)} style={{ flex: 1 }} />
-            <Button type="submit">Add item</Button>
-          </form>
         </section>
       ) : (
         <section aria-label={item.title}>
