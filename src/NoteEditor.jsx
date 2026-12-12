@@ -15,6 +15,8 @@ const SMOOTHNESS = {
   silky: { label: 'Very smooth', passes: 8 },
   glass: { label: 'Ultra smooth', passes: 16 },
 }
+// 'currentColor' follows the theme; the rest are fixed.
+const COLORS = { currentColor: 'Default', '#e03131': 'Red', '#f08c00': 'Orange', '#2f9e44': 'Green', '#1971c2': 'Blue', '#9c36b5': 'Purple' }
 const LAMBDA = 0.5
 const MU = -0.53 // slightly stronger than LAMBDA so the inflate step cancels the shrink
 const step = (pts, f) => pts.map((p, i) => (i === 0 || i === pts.length - 1 ? p : [0, 1].map((k) => p[k] + f * ((pts[i - 1][k] + pts[i + 1][k]) / 2 - p[k]))))
@@ -25,7 +27,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-function Page({ page, smooth, tool, onChange }) {
+function Page({ page, smooth, color, tool, onChange }) {
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
@@ -50,7 +52,7 @@ function Page({ page, smooth, tool, onChange }) {
   }
   const up = () => {
     setGrab(null)
-    if (live) onChange({ ...page, strokes: [...page.strokes, shape(live, SMOOTHNESS[smooth])] })
+    if (live) onChange({ ...page, strokes: [...page.strokes, { pts: shape(live, SMOOTHNESS[smooth]), color }] })
     setLive(null)
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
@@ -72,8 +74,8 @@ function Page({ page, smooth, tool, onChange }) {
           onClick={click}
         >
           <g transform={`translate(${pan[0]} ${pan[1]})`}>
-          {[...page.strokes, ...(live ? [live] : [])].map((s, i) => (
-            <polyline key={i} points={pts(s)} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          {[...page.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
+            <polyline key={i} points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           ))}
           {page.texts.map((t, i) => (
             <text key={i} x={t.x} y={t.y} fill="currentColor" fontSize="24">{t.text}</text>
@@ -105,6 +107,8 @@ export default function NoteEditor({ initial, onBack }) {
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
   const [showSmooth, setShowSmooth] = useState(false)
+  const [color, setColor] = useState('currentColor')
+  const [showColor, setShowColor] = useState(false)
 
   const item = view && items[view.i]
   const addItem = (e) => {
@@ -213,7 +217,10 @@ export default function NoteEditor({ initial, onBack }) {
             <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
             <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
             <Button variant="secondary" onClick={() => setPage(newPage())}>Clear</Button>
-          <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)} style={{ marginLeft: 'auto' }}>
+          <Button disabled={tool !== 'draw'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={color} stroke="currentColor" strokeWidth="2" /></svg>
+          </Button>
+          <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
           </Button>
           </>
@@ -223,6 +230,16 @@ export default function NoteEditor({ initial, onBack }) {
         <div role="group" aria-label="Smoothness options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
             <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
+          ))}
+        </div>
+      )}
+
+      {item && showColor && tool === 'draw' && (
+        <div role="group" aria-label="Stroke color options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+          {Object.entries(COLORS).map(([c, label]) => (
+            <Button key={c} variant={color === c ? 'primary' : 'secondary'} aria-pressed={color === c} aria-label={label} title={label} onClick={() => setColor(c)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={c} stroke="currentColor" strokeWidth="2" /></svg>
+            </Button>
           ))}
         </div>
       )}
@@ -262,7 +279,7 @@ export default function NoteEditor({ initial, onBack }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
             <h2 style={{ margin: 0 }}>{item.title}</h2>
           </div>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} tool={tool} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} color={color} tool={tool} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'Canvas', borderRadius: 8, padding: 4 }}>
