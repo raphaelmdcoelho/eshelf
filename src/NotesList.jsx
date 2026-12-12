@@ -47,6 +47,14 @@ export default function NotesList({ onOpen }) {
     return () => controller.abort()
   }, [])
 
+  // Close the color picker on any click outside its note.
+  useEffect(() => {
+    if (!openId) return
+    const close = (e) => !e.target.closest(`[data-note-id="${openId}"]`) && setOpenId(null)
+    document.addEventListener('click', close)
+    return () => document.removeEventListener('click', close)
+  }, [openId])
+
   const pickColor = async (id, color) => {
     const previous = notes
     setNotes(notes.map((n) => (n.id === id ? { ...n, color } : n)))
@@ -95,9 +103,9 @@ export default function NotesList({ onOpen }) {
     <>
     {openFailed && <p role="alert">Could not open the note.</p>}
     {deleteFailed && <p role="alert">Could not delete the note.</p>}
-    <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 16 }}>
+    <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
       {notes.map((note, i) => (
-        <li key={note.id} className="note-item" style={{ position: 'relative', '--i': i }}>
+        <li key={note.id} className="note-item" data-note-id={note.id} style={{ position: 'relative', '--i': i }}>
           <button
             type="button"
             className="note-card"

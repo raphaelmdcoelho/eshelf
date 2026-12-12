@@ -56,6 +56,8 @@ li:focus-within > .note-actions {
 
 .note-card {
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s;
+  /* Metallic-floor reflection: the mask only lets the bottom ~35% of the card through, fading out. */
+  -webkit-box-reflect: below 10px linear-gradient(transparent 65%, rgba(255, 255, 255, 0.35));
 }
 
 .note-card:hover,
