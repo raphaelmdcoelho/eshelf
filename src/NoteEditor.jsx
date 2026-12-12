@@ -208,13 +208,13 @@ export default function NoteEditor({ initial, onBack }) {
             <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
             <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
             <Button variant="secondary" onClick={() => setPage(newPage())}>Clear</Button>
-          <Button variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)} style={{ marginLeft: 'auto' }}>
+          <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)} style={{ marginLeft: 'auto' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
           </Button>
           </>
         )}
       </div>
-      {item && showSmooth && (
+      {item && showSmooth && tool === 'draw' && (
         <div role="group" aria-label="Smoothness options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
             <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
