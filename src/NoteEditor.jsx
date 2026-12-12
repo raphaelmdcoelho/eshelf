@@ -135,6 +135,7 @@ export default function NoteEditor({ initial, onBack }) {
     setItems(items.map((it, i) => (i !== view.i ? it : { ...it, pages: it.pages.filter((_, p) => p !== view.p) })))
     setView({ ...view, p: Math.max(0, view.p - (view.p === item.pages.length - 1 ? 1 : 0)) })
   }
+  const renameItem = (t) => setItems(items.map((it, i) => (i === view.i ? { ...it, title: t } : it)))
   const setPage = (page) =>
     setItems(items.map((it, i) => (i !== view.i ? it : { ...it, pages: it.pages.map((pg, p) => (p === view.p ? page : pg)) })))
 
@@ -213,6 +214,23 @@ export default function NoteEditor({ initial, onBack }) {
           )}
         </Breadcrumb.List>
       </Breadcrumb>
+      {item && (
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 16, textAlign: 'left', lineHeight: 1 }}>
+          Item Name
+          {/* Uncontrolled so a blank value can be rejected on blur; key resets it to the saved title. */}
+          <input
+            key={item.title}
+            aria-label="Item name"
+            defaultValue={item.title}
+            maxLength={200}
+            onBlur={(e) => e.target.value.trim() ? renameItem(e.target.value.trim()) : (e.target.value = item.title)}
+            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+            style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid transparent', width: '100%' }}
+            onFocus={(e) => (e.target.style.borderBottomColor = 'currentColor')}
+            onBlurCapture={(e) => (e.target.style.borderBottomColor = 'transparent')}
+          />
+        </label>
+      )}
       <div role="toolbar" aria-label="Note toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }}>
         {!item ? (
           <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
@@ -266,15 +284,16 @@ export default function NoteEditor({ initial, onBack }) {
         </dialog>
       )}
 
-      {item && nameField}
       {!item ? (
         <section aria-label="Summary">
           <h2 style={{ margin: '12px 0 0' }}>Summary</h2>
           {nameField}
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {items.map((it, i) => (
-              <li key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-                <Button variant="secondary" onClick={() => setView({ i, p: 0 })}>{it.title}</Button>
+              <li key={i} style={{ display: 'flex', gap: 8, alignItems: 'baseline', marginBottom: 8 }}>
+                <a href="#" onClick={(e) => { e.preventDefault(); setView({ i, p: 0 }) }}>{it.title}</a>
+                {/* dotted leader, like a book's table of contents */}
+                <span aria-hidden="true" style={{ flex: 1, borderBottom: '2px dotted currentColor', opacity: 0.4 }} />
                 <span>{it.pages.length} {it.pages.length === 1 ? 'page' : 'pages'}</span>
               </li>
             ))}
@@ -282,9 +301,6 @@ export default function NoteEditor({ initial, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-            <h2 style={{ margin: 0 }}>{item.title}</h2>
-          </div>
           <Page key={`${view.i}-${view.p}`} smooth={smooth} color={color} tool={tool} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
