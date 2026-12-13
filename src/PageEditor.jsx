@@ -14,6 +14,8 @@ export default function PageEditor({ initial, onBack }) {
   const [content, setContent] = useState(initial.content)
   const [zoom, setZoom] = useState(1)
   const [tool, setTool] = useState('draw')
+  const [dash, setDash] = useState('solid')
+  const [rubSize, setRubSize] = useState(10)
   const [grid, setGrid] = useState(false)
   const [smooth, setSmooth] = useState('smooth')
   const [weight, setWeight] = useState(3)
@@ -90,12 +92,12 @@ export default function PageEditor({ initial, onBack }) {
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setContent({ strokes: [], texts: [], links: [], shapes: [], stickers: [] }) }} />
+          <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setContent({ strokes: [], texts: [], links: [], shapes: [], stickers: [] }) }} />
         </div>
         {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
         <Button onClick={openDialog} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{t('Add to note')}</Button>
       </div>
-      <Page radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={content} onChange={setContent} />
+      <Page radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={content} onChange={setContent} />
       <ZoomBar zoom={zoom} setZoom={setZoom} />
       {notes && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="add-to-note" onClose={() => setNotes(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>

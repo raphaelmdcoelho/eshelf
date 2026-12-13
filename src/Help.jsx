@@ -5,14 +5,14 @@ const S = ({ title, children }) => <section style={{ marginBottom: 24 }}><h2>{t(
 const TOOLS = [
   ['Hand', 'Pan the canvas by dragging. The middle mouse button pans temporarily with any tool.'],
   ['Move', 'Select, drag and resize items (corner handles). Double-click a text or sticker to edit it. Drag a link end to reattach it.'],
-  ['Draw', 'Freehand strokes, with adjustable color, weight and smoothness.'],
-  ['Shape', 'Rectangles, circles and triangles, with color, weight and border radius.'],
+  ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
+  ['Shape', 'Rectangles, circles and triangles, with color, stroke type and border radius.'],
   ['Text', 'Click or drag to place free text, with color and alignment.'],
   ['Sticker', 'A card whose content is Markdown.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps).'],
   ['Eraser', 'Click an item to remove it whole.'],
-  ['Rubber', 'Rub over a stroke to erase only the parts under the cursor.'],
+  ['Rubber', 'Rub over a stroke to erase only the parts under the cursor; pick its size (5, 10, 20 or 40 px).'],
 ]
 const OPTIONS = [
   ['Grid', 'Show or hide a background grid.'],
@@ -50,7 +50,7 @@ export default function Help() {
           <li><b>{t('Create:')}</b> {t('Draw')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
           <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
           <li><b>{t('Canvas options:')}</b> {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
-          <li><b>{t('Item options')}</b> {t('(color, weight, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>
+          <li><b>{t('Item options')}</b> {t('(color, weight, stroke type, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>
         </ul>
       </S>
       <S title="Tools available"><Rows rows={[...TOOLS, ...OPTIONS]} /></S>

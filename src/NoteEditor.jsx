@@ -59,8 +59,8 @@ const norm = (page) => {
   return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: (page.links ?? []).map((l) => ({ ...l, id: l.id ?? uid() })), stickers: (page.stickers ?? []).map((st) => ({ ...st, id: st.id ?? uid() })) }
 }
 // Page with the parts of strokes within RUB of point p cut away; a stroke is split in two when cut in the middle.
-const RUB = 10
-const rub = (page, [px, py], links) => {
+const RUBS = [5, 10, 20, 40] // rubber radii
+const rub = (page, [px, py], links, RUB) => {
   const gone = []
   const strokes = page.strokes.flatMap((st) => {
     const dense = st.pts.flatMap((a, i, ps) => { // densified so a cut is clean even on long segments
@@ -87,7 +87,10 @@ const edge = (b, [tx, ty]) => {
   return { x: cx + dx * k, y: cy + dy * k }
 }
 // Normalised bounding box of a shape dragged from one corner to the opposite one.
-const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color, r) => ({ kind, color, r, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
+const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil' }
+const fx = (d) => (d === 'pencil' ? 'url(#pencil)' : undefined)
+const dashArray = (d, w) => (d === 'dashed' ? `${3 * w} ${2 * w}` : d === 'dotted' ? `0 ${2 * w}` : undefined) // dots are zero-length dashes with round caps
+const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color, r, dash) => ({ kind, color, r, dash, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
 // Closed polygon path with every corner rounded by r (capped at half the shortest edge).
 const rounded = (v, r = 0) => {
   const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -96,7 +99,7 @@ const rounded = (v, r = 0) => {
   return v.map((a, i) => { const p = toward(a, v[(i + v.length - 1) % v.length]), q = toward(a, v[(i + 1) % v.length]); return `${i ? 'L' : 'M'}${p} Q${a} ${q}` }).join('') + 'Z'
 }
 const ShapeMark = ({ s, hit }) => {
-  const p = { fill: hit ? 'transparent' : 'none', stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round' }
+  const p = { fill: hit ? 'transparent' : 'none', stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round', strokeDasharray: dashArray(s.dash, 3), filter: hit ? undefined : fx(s.dash) }
   if (s.kind === 'circle') return <ellipse cx={s.x + s.w / 2} cy={s.y + s.h / 2} rx={s.w / 2} ry={s.h / 2} {...p} />
   if (s.kind === 'triangle') return <path d={rounded([[s.x + s.w / 2, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]], s.r)} {...p} />
   return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.r ?? 0, s.w / 2, s.h / 2)} {...p} />
@@ -124,7 +127,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
+export function Page({ page: raw, onTool, onSelect, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
@@ -195,7 +198,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     }
     if (tool === 'rub') {
       e.currentTarget.setPointerCapture(e.pointerId)
-      return setCut(rub(page, point(e), links))
+      return setCut(rub(page, point(e), links, rubSize))
     }
     if (tool !== 'draw') return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -214,7 +217,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     }
     if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
-    if (cut) return setCut(rub(cut, point(e), links))
+    if (cut) return setCut(rub(cut, point(e), links, rubSize))
     if (linking) return setLinking({ ...linking, to: point(e) })
     if (liveShape) return setLiveShape({ ...liveShape, to: point(e) })
     if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
@@ -238,11 +241,11 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
       setLinking(null)
     }
     if (liveShape) {
-      const sh = { id: uid(), ...box(liveShape, shapeKind, color, radius) }
+      const sh = { id: uid(), ...box(liveShape, shapeKind, color, radius, dash) }
       if (sh.w >= 8 && sh.h >= 8) onChange({ ...page, shapes: [...page.shapes, sh] }) // ignore a plain click
       setLiveShape(null)
     }
-    if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color, w: weight }] })
+    if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color, w: weight, dash }] })
     setLive(null)
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
@@ -347,20 +350,22 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
             </>
           )}
           <g transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
-          {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color, radius)] : [])].map((sh, i) => (
+          {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color, radius, dash)] : [])].map((sh, i) => (
             <g key={`s${i}`} data-move={`shape:${i}`} onClick={() => erase('shapes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <ShapeMark s={sh} />
               {/* the outline is thin, so a transparent fill makes the whole shape grabbable */}
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <ShapeMark s={sh} hit />}
             </g>
           ))}
-          {[...shown.strokes, ...(live ? [{ pts: live, color, w: weight }] : [])].map((s, i) => (
+          {[...shown.strokes, ...(live ? [{ pts: live, color, w: weight, dash }] : [])].map((s, i) => (
             <g key={i} data-move={`stroke:${i}`} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth={s.w ?? 3} strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth={s.w ?? 3} strokeDasharray={dashArray(s.dash, s.w ?? 3)} filter={fx(s.dash)} strokeLinecap="round" strokeLinejoin="round" />
               {/* wider invisible copy so thin strokes are easy to hit */}
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
+          {/* userSpaceOnUse: a straight stroke has a zero-height bbox, which would clip a bbox-relative filter region away */}
+          <defs><filter id="pencil" filterUnits="userSpaceOnUse" x="-20000" y="-20000" width="40000" height="40000"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.5 1.9" result="g" /><feComposite in="d" in2="g" operator="in" /></filter></defs>
           <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs>
           {shown.links.map((l, i) => byId(l.from) && byId(l.to) && (
             <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
@@ -459,6 +464,8 @@ const ICONS = {
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   weight: 'M3 5h18M3 11h18M3 18h18',
+  size: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+  dash: 'M3 12h3M10 12h4M18 12h3',
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
   sticker: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
   image: 'M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5M9 8m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
@@ -477,11 +484,11 @@ const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' 
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel }) {
+export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel }) {
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
   const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link' }[tool]
-  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' }
+  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', dash: ['stroke', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]
   const it = moving && sel?.it
@@ -490,6 +497,8 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
   const w0 = weight
   weight = it ? it.w ?? 3 : w0
   const setW = (v) => (it ? sel.edit({ w: v }) : setWeight(v))
+  const dash = it ? it.dash ?? 'solid' : d0
+  const setD = (v) => (it ? sel.edit({ dash: v }) : setDash(v))
   const sk = it ? it.kind : shapeKind
   const setSk = (v) => (it ? sel.edit({ kind: v }) : setShapeKind(v))
   const rad = it ? it.r ?? 0 : radius
@@ -520,6 +529,8 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
           </Toolbar.Button>
         )}
         {vis('weight') && <Toolbar.Button panel="weight" aria-label={tr('Stroke weight')} title={tr('Stroke weight')}><Icon name="weight" /></Toolbar.Button>}
+        {vis('dash') && <Toolbar.Button panel="dash" aria-label={tr('Stroke type')} title={tr('Stroke type')}><Icon name="dash" /></Toolbar.Button>}
+        {tool === 'rub' && <Toolbar.Button panel="rub" aria-label={tr('Rubber size')} title={tr('Rubber size')}><Icon name="size" /></Toolbar.Button>}
         {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label={tr('Smoothness')} title={tr('Smoothness')}><Icon name="smooth" /></Toolbar.Button>}
         {moving && can.shape && <Toolbar.Button panel="shape" aria-label={tr('Shape')} title={tr('Shape')}><Icon name="shape" /></Toolbar.Button>}
         {can.radius && <Toolbar.Button panel="radius" aria-label={tr('Border radius')} title={tr('Border radius')}><Icon name="radius" /></Toolbar.Button>}
@@ -531,6 +542,24 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
           {WEIGHTS.map((w) => (
             <Toolbar.Button key={w} aria-label={`${w}px`} title={`${w}px`} aria-pressed={weight === w} style={weight === w ? PRESSED : undefined} onClick={() => setW(w)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth={w} strokeLinecap="round" /></svg>
+            </Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {can.dash && (
+        <Toolbar.Bar panel="dash" aria-label={tr('Stroke type options')}>
+          {Object.entries(DASHES).map(([key, label]) => (
+            <Toolbar.Button key={key} aria-label={tr(label)} title={tr(label)} aria-pressed={dash === key} style={dash === key ? PRESSED : undefined} onClick={() => setD(key)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={dashArray(key, 3)} opacity={key === 'pencil' ? 0.6 : 1} /></svg>
+            </Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {tool === 'rub' && (
+        <Toolbar.Bar panel="rub" aria-label={tr('Rubber size options')}>
+          {RUBS.map((n) => (
+            <Toolbar.Button key={n} aria-label={`${n}px`} title={`${n}px`} aria-pressed={rubSize === n} style={rubSize === n ? PRESSED : undefined} onClick={() => setRubSize(n)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r={n / 4 + 2} fill="none" stroke="currentColor" strokeWidth="2" /></svg>
             </Toolbar.Button>
           ))}
         </Toolbar.Bar>
@@ -595,6 +624,8 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
   const [weight, setWeight] = useState(3)
+  const [dash, setDash] = useState('solid')
+  const [rubSize, setRubSize] = useState(10)
   const [radius, setRadius] = useState(0)
   const [grid, setGrid] = useState(false)
   const [shapeKind, setShapeKind] = useState('rectangle')
@@ -725,7 +756,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -771,7 +802,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label={tr('Pagination')} style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
