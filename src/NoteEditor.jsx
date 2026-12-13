@@ -413,7 +413,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </Breadcrumb.List>
       </Breadcrumb>
       {item && (
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 16, textAlign: 'left', lineHeight: 1 }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 16, textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
           Item Name
           {/* Uncontrolled so a blank value can be rejected on blur; key resets it to the saved title. */}
           <input

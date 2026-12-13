@@ -66,7 +66,7 @@ export default function PageEditor({ initial, onBack }) {
           </Breadcrumb.Item>
         </Breadcrumb.List>
       </Breadcrumb>
-      <label style={{ display: 'flex', flexDirection: 'column', marginBottom: 16, textAlign: 'left', lineHeight: 1 }}>
+      <label style={{ display: 'flex', flexDirection: 'column', marginBottom: 16, textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
         Page Name
         <input
           value={title}
@@ -74,7 +74,9 @@ export default function PageEditor({ initial, onBack }) {
           aria-label="Page name"
           onChange={(e) => setTitle(e.target.value)}
           onBlur={() => !title.trim() && setTitle(initial.title)}
-          style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid currentColor', width: '100%' }}
+          onFocus={(e) => (e.target.style.borderBottomColor = 'currentColor')}
+          onBlurCapture={(e) => (e.target.style.borderBottomColor = 'transparent')}
+          style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid transparent', width: '100%' }}
         />
       </label>
       <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [], nodes: [], links: [] }) }}>

@@ -109,3 +109,13 @@ body:has(.over),
   --gr-toolbar-icon-size: 18px;
   --gr-button-padding-block: 2px; /* the Add to note button would otherwise keep the bar tall */
 }
+
+/* Compact paginator and zoom controls */
+.gr-pagination {
+  --gr-pagination-padding-block: 2px;
+  --gr-pagination-padding-inline: 8px;
+  --gr-button-padding-block: 2px;
+  --gr-button-padding-inline: 8px;
+  font-size: 0.8125rem;
+}
+.gr-pagination .gr-button { font-size: inherit; }
