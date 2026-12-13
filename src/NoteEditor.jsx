@@ -4,12 +4,21 @@ import { Toolbar } from '@grass-ds/react/toolbar'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
+import { Markdown } from './Markdown.jsx'
 
-const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [] })
+const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [] })
 const SHAPES = { rectangle: 'Rectangle', triangle: 'Triangle', circle: 'Circle' }
-// Page with the item being dragged shifted by d. Links have no position of their own, so dragging one moves both its ends.
+// Ids of what moves with an item: itself, or for a link (no position of its own) everything at its ends, links included.
+const ends = (page, id) => { const l = page.links.find((k) => k.id === id); return l ? [...ends(page, l.from), ...ends(page, l.to)] : [id] }
+// Ids of links that end on a removed id, or on a link removed with it.
+const dangling = (links, gone) => {
+  const ids = new Set(gone)
+  for (let n = -1; n !== ids.size;) { n = ids.size; links.forEach((l) => (ids.has(l.from) || ids.has(l.to)) && ids.add(l.id)) }
+  return ids
+}
+// Page with the item being dragged shifted by d.
 const moved = (page, { kind, key, d: [dx, dy] }) => {
-  const ids = kind === 'link' ? [page.links[key].from, page.links[key].to] : [page[`${kind}s`][key].id]
+  const ids = ends(page, page[`${kind}s`][key].id)
   const shift = ([x, y]) => [x + dx, y + dy]
   const at = (it) => (ids.includes(it.id) ? { ...it, x: it.x + dx, y: it.y + dy } : it)
   return {
@@ -17,19 +26,20 @@ const moved = (page, { kind, key, d: [dx, dy] }) => {
     strokes: page.strokes.map((st) => (ids.includes(st.id) ? { ...st, pts: st.pts.map(shift) } : st)),
     texts: page.texts.map(at),
     shapes: page.shapes.map(at),
+    stickers: page.stickers.map(at),
   }
 }
 // Every page is read through this: gives all items an id (links refer to them), turns legacy strokes (bare point lists), legacy
 // baseline texts and legacy mind-map nodes into the current shapes. Returns the same object when nothing needed fixing.
 const norm = (page) => {
-  const old = page.nodes?.length || !page.shapes || !page.links || (page.strokes ?? []).some((st) => !st.id || Array.isArray(st)) || page.texts.some((t) => !t.id || !t.w) || page.shapes.some((sh) => !sh.id)
+  const old = page.nodes?.length || !page.shapes || !page.links || page.links.some((l) => !l.id) || !page.stickers || (page.strokes ?? []).some((st) => !st.id || Array.isArray(st)) || page.texts.some((t) => !t.id || !t.w) || page.shapes.some((sh) => !sh.id) || page.stickers.some((st) => !st.id)
   if (!old) return page
   const texts = page.texts.map((t) => (t.w ? { ...t, id: t.id ?? uid() } : { id: t.id ?? uid(), text: t.text, x: t.x, y: t.y - 24, w: Math.max(80, t.text.length * 14), h: 32 }))
   // a node was a box centred on x,y; it becomes a text box of the same size
   const nodes = (page.nodes ?? []).map((n) => { const w = Math.max(80, n.text.length * 12 + 32); return { id: n.id, text: n.text, x: n.x - w / 2, y: n.y - 22, w, h: 44 } })
   const strokes = page.strokes.map((st) => ({ ...(Array.isArray(st) ? { pts: st } : st), id: st.id ?? uid() }))
   const { nodes: _gone, ...rest } = page
-  return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: page.links ?? [] }
+  return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: (page.links ?? []).map((l) => ({ ...l, id: l.id ?? uid() })), stickers: (page.stickers ?? []).map((st) => ({ ...st, id: st.id ?? uid() })) }
 }
 // Bounding box of an item, and the point where the line from its centre towards `to` leaves that box.
 const bounds = (it, kind) => {
@@ -73,7 +83,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onChange }) {
+export function Page({ page: raw, smooth, shapeKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
@@ -85,10 +95,14 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onCh
   const shown = drag ? moved(page, drag) : page
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
-  const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
+  const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
+  shown.links.forEach((l, i) => { // a link is itself linkable, at the middle of its line (only earlier links can be its ends)
+    const a = items.find((it) => it.id === l.from), z = items.find((it) => it.id === l.to)
+    if (a && z) items.push({ id: l.id, kind: 'link', i, b: { x: (a.b.x + a.b.w / 2 + z.b.x + z.b.w / 2) / 2 - 6, y: (a.b.y + a.b.h / 2 + z.b.y + z.b.h / 2) / 2 - 6, w: 12, h: 12 } })
+  })
   const byId = (id) => items.find((it) => it.id === id)
   const itemAt = (e) => { // the link-able item under a pointer event, top-most first
-    const els = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).filter((m) => m && m[0] !== 'link')
+    const els = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).filter(Boolean)
     return els[0] && shown[`${els[0][0]}s`][els[0][1]]?.id
   }
 
@@ -138,7 +152,7 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onCh
     if (linking) {
       const to = itemAt(e)
       const dup = (l) => (l.from === linking.from && l.to === to) || (l.to === linking.from && l.from === to)
-      if (to && to !== linking.from && !links.some(dup)) onChange({ ...page, links: [...links, { from: linking.from, to }] })
+      if (to && to !== linking.from && !links.some(dup)) onChange({ ...page, links: [...links, { id: uid(), from: linking.from, to }] })
       setLinking(null)
     }
     if (liveShape) {
@@ -151,15 +165,17 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onCh
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
   const click = (e) => {
-    if (tool === 'text') {
+    if (tool === 'text' || tool === 'sticker') {
       if (pending) return
-      const i = e.target.closest('[data-move^="text:"]')?.dataset.move.split(':')[1] // clicking a committed text re-opens it
-      return setPending(i == null ? { x: point(e)[0], y: point(e)[1], w: 160, h: 60 } : { w: 160, h: 60, ...page.texts[i], idx: Number(i) })
+      const list = `${tool}s`
+      const i = e.target.closest(`[data-move^="${tool}:"]`)?.dataset.move.split(':')[1] // clicking a committed one re-opens it
+      const size = tool === 'text' ? { w: 160, h: 60 } : { w: 200, h: 140 }
+      return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size } : { list, ...size, ...page[list][i], idx: Number(i) })
     }
   }
   // Removing an item also removes the links that end on it.
-  const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => l.from !== page[list][i].id && l.to !== page[list][i].id) })
-  const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((_, n) => n !== i) })
+  const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
+  const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
   const curve = (a, b) => `M${a.x} ${a.y} C${(a.x + b.x) / 2} ${a.y} ${(a.x + b.x) / 2} ${b.y} ${b.x} ${b.y}`
   const linkPath = (from, to) => { // to: an item or a [x, y] pointer position
     const bb = to.b ?? { x: to[0], y: to[1], w: 0, h: 0 }
@@ -169,9 +185,10 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onCh
   const commitText = (value) => {
     const { idx, x, y, w, h, id } = pending
     const text = value.trim()
-    const rest = page.texts.filter((_, i) => i !== idx)
-    if (text) onChange({ ...page, texts: [...rest, { id: id ?? uid(), x, y, w, h, text }] })
-    else if (idx != null) onChange(without('texts', idx))
+    const { list } = pending
+    const rest = page[list].filter((_, i) => i !== idx)
+    if (text) onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text }] })
+    else if (idx != null) onChange(without(list, idx))
     setPending(null)
   }
   const erase = (kind, i) => tool === 'erase' && onChange(without(kind, i))
@@ -187,6 +204,14 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onCh
           onPointerUp={up}
           onClick={click}
         >
+          {grid && (
+            <>
+              <pattern id="canvas-grid" width={24 * zoom} height={24 * zoom} x={pan[0]} y={pan[1]} patternUnits="userSpaceOnUse">
+                <path d={`M${24 * zoom} 0H0V${24 * zoom}`} fill="none" stroke="var(--gr-color-border-default)" strokeWidth="1" />
+              </pattern>
+              <rect width="100%" height="100%" fill="url(#canvas-grid)" pointerEvents="none" />
+            </>
+          )}
           <g transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
           {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color)] : [])].map((sh, i) => (
             <g key={`s${i}`} data-move={`shape:${i}`} onClick={() => erase('shapes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
@@ -205,22 +230,27 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onCh
           {links.map((l, i) => byId(l.from) && byId(l.to) && (
             <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" />
-              {(tool === 'erase' || tool === 'move') && <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
+              {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
             </g>
           ))}
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
-          {shown.texts.map((t, i) => pending?.idx === i ? null : (
+          {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
+            </foreignObject>
+          ))}
+          {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
+            <foreignObject key={t.id} data-move={`sticker:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('stickers', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <div className="sticker"><Markdown text={t.text} /></div>
             </foreignObject>
           ))}
           </g>
         </svg>
         {pending && (
-          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box' }}>
+          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
             <textarea
               autoFocus
-              aria-label="Text"
+              aria-label={pending.list === 'stickers' ? 'Sticker markdown' : 'Text'}
               defaultValue={pending.text}
               onBlur={(e) => commitText(e.target.value)}
               style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom }}
@@ -277,16 +307,18 @@ const ICONS = {
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
+  sticker: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
+  grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text']], [['link', 'Link']], [['erase', 'Eraser']]]
+const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser']]]
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, onClear }) {
+export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, grid, setGrid, onClear }) {
   const canColor = tool === 'draw' || tool === 'shape'
   return (
     <Toolbar>
@@ -301,6 +333,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKin
             ))}
           </Fragment>
         ))}
+        <Toolbar.Button aria-label="Grid" title="Grid" aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>
         <Toolbar.Button aria-label="Clear" title="Clear" onClick={onClear}><Icon name="clear" /></Toolbar.Button>
         <Toolbar.Button panel="color" disabled={!canColor} aria-label="Stroke color" title="Stroke color" style={{ marginLeft: 'auto' }}>
           <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
@@ -345,6 +378,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
+  const [grid, setGrid] = useState(false)
   const [shapeKind, setShapeKind] = useState('rectangle')
   const [color, setColor] = useState('currentColor')
 
@@ -453,7 +487,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
       {!item && crumbs}
       {item && (
         <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100vw', marginInline: 'calc(50% - 50vw)', paddingInline: 16, boxSizing: 'border-box' }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, flex: '0 0 220px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, flex: '0 0 360px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
           Item Name
           {/* Uncontrolled so a blank value can be rejected on blur; key resets it to the saved title. */}
           <input
@@ -463,7 +497,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
             maxLength={200}
             onBlur={(e) => e.target.value.trim() ? renameItem(e.target.value.trim()) : (e.target.value = item.title)}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-            style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid transparent', width: '100%' }}
+            style={{ margin: 0, padding: '0 0 4px', font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid transparent', width: '100%' }}
             onFocus={(e) => (e.target.style.borderBottomColor = 'currentColor')}
             onBlurCapture={(e) => (e.target.style.borderBottomColor = 'transparent')}
           />
@@ -471,7 +505,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -517,7 +551,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} shapeKind={shapeKind} color={color} tool={tool} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} shapeKind={shapeKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
@@ -547,7 +581,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       )}
 
-      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', background: 'var(--gr-color-surface-sunken)', borderTop: '1px solid var(--gr-color-border-default)' }}>
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', pointerEvents: 'none' }}>
         <span role="status">{status}</span>
       </div>
     </div>

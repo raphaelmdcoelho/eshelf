@@ -119,3 +119,35 @@ body:has(.over),
   font-size: 0.8125rem;
 }
 .gr-pagination .gr-button { font-size: inherit; }
+
+/* Markdown sticker on the canvas: grass-ds olive grays a few steps off the page background, per theme. */
+:root { --sticker-bg: var(--gr-palette-olive-300); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sticker-bg: var(--gr-palette-olive-800); } }
+:root[data-theme="dark"] { --sticker-bg: var(--gr-palette-olive-800); }
+.sticker {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  padding: 8px;
+  background: var(--sticker-bg);
+  color: var(--gr-color-text-default);
+  border: 1px solid var(--gr-color-border-strong);
+  border-radius: 4px;
+  box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.2);
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.sticker > :first-child { margin-top: 0; }
+.sticker > :last-child { margin-bottom: 0; }
+.sticker :is(h1, h2, h3) { margin: 0.4em 0 0.2em; line-height: 1.2; }
+.sticker h1 { font-size: 1.4em; }
+.sticker h2 { font-size: 1.2em; }
+.sticker h3 { font-size: 1.05em; }
+.sticker :is(p, ul, ol, pre, blockquote) { margin: 0 0 0.5em; }
+.sticker :is(ul, ol) { padding-left: 1.4em; }
+.sticker code { background: var(--gr-color-surface-default); padding: 0 3px; border-radius: 3px; }
+.sticker pre { background: var(--gr-color-surface-default); padding: 6px; overflow: auto; border-radius: 4px; }
+.sticker pre code { background: none; padding: 0; }
+.sticker blockquote { padding-left: 8px; border-left: 3px solid var(--gr-color-border-strong); }
+.sticker a { color: var(--gr-color-feedback-info-text); }
