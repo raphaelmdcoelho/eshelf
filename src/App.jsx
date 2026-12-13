@@ -15,9 +15,9 @@ const getInitialTheme = () =>
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'schedule'
+  const [view, setView] = useState('notes') // 'notes' | 'configuration'
   const [binder, setBinder] = useState(null) // null = binders page, else the opened binder
-  const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded'
+  const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded' | 'schedule'
   const [pageEditing, setPageEditing] = useState(null) // an unbound page being edited
   const [editing, setEditing] = useState(null) // null = list, {} = new note, else the opened note
 
@@ -50,7 +50,6 @@ export default function App() {
           {menuOpen && (
             <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
               <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Configuration</a>
-              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('schedule') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Schedule</a>
             </div>
           )}
         </div>
@@ -60,7 +59,7 @@ export default function App() {
           <Button variant="secondary" onClick={() => setTheme(next)}>
             {next === 'dark' ? 'Dark' : 'Light'}
           </Button>
-        ) : view === 'schedule' ? null : editing ? (
+        ) : editing ? (
           <NoteEditor key={editing.id} binderId={binder.id} initial={editing} onBack={() => setEditing(null)} />
         ) : pageEditing && !binder ? (
           <PageEditor key={pageEditing.id} initial={pageEditing} onBack={() => setPageEditing(null)} />
@@ -70,6 +69,7 @@ export default function App() {
               <Tabs.List aria-label="Home" style={{ marginBottom: 16 }}>
                 <Tabs.Tab value="binded">Binded</Tabs.Tab>
                 <Tabs.Tab value="unbinded">Unbinded</Tabs.Tab>
+                <Tabs.Tab value="schedule">Schedule</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="binded">
                 <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
@@ -91,6 +91,7 @@ export default function App() {
                 </Breadcrumb>
                 <PagesList onOpen={setPageEditing} />
               </Tabs.Panel>
+              <Tabs.Panel value="schedule" />
             </Tabs>
           </>
         ) : (
