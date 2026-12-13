@@ -7,6 +7,7 @@ import NotesList from './NotesList.jsx'
 import PagesList from './PagesList.jsx'
 import PageEditor from './PageEditor.jsx'
 import NoteEditor from './NoteEditor.jsx'
+import Help from './Help.jsx'
 
 const getInitialTheme = () =>
   localStorage.getItem('theme') ??
@@ -15,7 +16,7 @@ const getInitialTheme = () =>
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [view, setView] = useState('notes') // 'notes' | 'configuration'
+  const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'help'
   const [binder, setBinder] = useState(null) // null = binders page, else the opened binder
   const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded' | 'schedule'
   const [pageEditing, setPageEditing] = useState(null) // an unbound page being edited
@@ -50,12 +51,15 @@ export default function App() {
           {menuOpen && (
             <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
               <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Configuration</a>
+              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('help') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Help</a>
             </div>
           )}
         </div>
       </nav>
       <main style={{ padding: 16, paddingBottom: 64 }}>
-        {view === 'configuration' ? (
+        {view === 'help' ? (
+          <Help />
+        ) : view === 'configuration' ? (
           <Button variant="secondary" onClick={() => setTheme(next)}>
             {next === 'dark' ? 'Dark' : 'Light'}
           </Button>
