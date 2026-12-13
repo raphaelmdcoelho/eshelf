@@ -30,6 +30,13 @@ const moved = (page, { kind, key, d: [dx, dy] }) => {
     stickers: page.stickers.map(at),
   }
 }
+// Where a pointer position lands on the border of box b, as fractions [u, v] of its width and height (a link's fixed end).
+const snap = (b, [px, py]) => {
+  const x = Math.min(Math.max(px, b.x), b.x + b.w), y = Math.min(Math.max(py, b.y), b.y + b.h)
+  const m = [x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y]
+  const k = m.indexOf(Math.min(...m)), X = k === 0 ? b.x : k === 1 ? b.x + b.w : x, Y = k === 2 ? b.y : k === 3 ? b.y + b.h : y
+  return [b.w ? (X - b.x) / b.w : .5, b.h ? (Y - b.y) / b.h : .5]
+}
 // Page with an item stretched from bounds b to bounds n (strokes are scaled point by point).
 const resized = (page, { kind, key, b, n }) => {
   const list = `${kind}s`, sx = n.w / (b.w || 1), sy = n.h / (b.h || 1)
@@ -109,7 +116,9 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   const [hover, setHover] = useState(null) // move tool: id of the item under the pointer
   useEffect(() => { setSelected(null); setHover(null) }, [tool])
   const [rs, setRs] = useState(null) // move tool: resizing the selected item: { kind, key, b: bounds at press, n: new bounds, c: [cx, cy] corner }
-  const shown = rs ? resized(page, rs) : drag ? moved(page, drag) : page
+  const [anc, setAnc] = useState(null) // move tool: dragging a link end along the border of its item: { i: link index, end: 'fa'|'ta', a: [u, v] }
+  const shown0 = rs ? resized(page, rs) : drag ? moved(page, drag) : page
+  const shown = anc ? { ...shown0, links: shown0.links.map((l, i) => (i === anc.i ? { ...l, [anc.end]: anc.a } : l)) } : shown0
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
   const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
@@ -134,6 +143,11 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
       return setGrab([e.clientX, e.clientY, ...pan])
     }
     if (tool === 'move') {
+      const end = e.target.dataset?.anchor
+      if (end) { // an end handle of the selected link
+        e.currentTarget.setPointerCapture(e.pointerId)
+        return setAnc({ i: byId(selected).i, end, a: shown.links[byId(selected).i][end] ?? [.5, .5] })
+      }
       const c = e.target.dataset?.corner
       if (c) { // a resize handle of the selected item
         const it = byId(selected)
@@ -168,6 +182,10 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
       const w = Math.max(8, cx ? px - fx : fx - px), h = Math.max(8, cy ? py - fy : fy - py) // no flipping past the fixed corner
       return setRs({ ...rs, n: { x: cx ? fx : fx - w, y: cy ? fy : fy - h, w, h } })
     }
+    if (anc) {
+      const l = shown.links[anc.i]
+      return setAnc({ ...anc, a: snap(byId(anc.end === 'fa' ? l.from : l.to).b, point(e)) })
+    }
     if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
     if (linking) return setLinking({ ...linking, to: point(e) })
@@ -178,6 +196,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   const up = (e) => {
     setGrab(null)
     if (rs) { onChange(shown); setRs(null) }
+    if (anc) { onChange(shown); setAnc(null) }
     if (drag) {
       if (drag.d[0] || drag.d[1]) onChange(shown)
       setDrag(null)
@@ -212,11 +231,12 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
   const curve = (a, b) => `M${a.x} ${a.y} C${(a.x + b.x) / 2} ${a.y} ${(a.x + b.x) / 2} ${b.y} ${b.x} ${b.y}`
-  const linkPath = (from, to) => { // to: an item or a [x, y] pointer position
+  const linkEnds = (from, to, l = {}) => { // to: an item or a [x, y] pointer position; l: the link's own anchors, if it has set any
     const bb = to.b ?? { x: to[0], y: to[1], w: 0, h: 0 }
-    const c = (b) => [b.x + b.w / 2, b.y + b.h / 2]
-    return curve(edge(from.b, c(bb)), to.b ? edge(bb, c(from.b)) : { x: to[0], y: to[1] })
+    const c = (b) => [b.x + b.w / 2, b.y + b.h / 2], at = (b, [u, v]) => ({ x: b.x + u * b.w, y: b.y + v * b.h })
+    return [l.fa ? at(from.b, l.fa) : edge(from.b, c(bb)), !to.b ? { x: to[0], y: to[1] } : l.ta ? at(bb, l.ta) : edge(bb, c(from.b))]
   }
+  const linkPath = (from, to, l) => curve(...linkEnds(from, to, l))
   const commitText = (value) => {
     const { idx, x, y, w, h, id } = pending
     const text = value.trim()
@@ -283,10 +303,10 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
             </g>
           ))}
           <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs>
-          {links.map((l, i) => byId(l.from) && byId(l.to) && (
+          {shown.links.map((l, i) => byId(l.from) && byId(l.to) && (
             <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" markerStart={l.arrow === 'start' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} markerEnd={l.arrow === 'end' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} />
-              {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
+              <path d={linkPath(byId(l.from), byId(l.to), l)} fill="none" stroke="currentColor" strokeWidth="2" markerStart={l.arrow === 'start' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} markerEnd={l.arrow === 'end' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} />
+              {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={linkPath(byId(l.from), byId(l.to), l)} fill="none" stroke="transparent" strokeWidth="16" />}
             </g>
           ))}
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
@@ -306,6 +326,8 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
             return (
               <>
                 <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" />
+                {anc && (() => { const t = byId(anc.end === 'fa' ? shown.links[anc.i].from : shown.links[anc.i].to).b; return <rect x={t.x} y={t.y} width={t.w} height={t.h} fill="var(--gr-color-text-default)" fillOpacity=".08" stroke="var(--gr-color-text-default)" strokeWidth={2 / zoom} pointerEvents="none" /> })()}
+                {kind === 'link' && (() => { const l = shown.links[byId(selected).i]; return linkEnds(byId(l.from), byId(l.to), l).map((p, n) => <circle key={n} data-anchor={n ? 'ta' : 'fa'} cx={p.x} cy={p.y} r={(anc?.end === (n ? 'ta' : 'fa') ? 8 : 6) / zoom} fill={anc?.end === (n ? 'ta' : 'fa') ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />) })()}
                 {kind !== 'link' && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
                   <rect key={`${cx}${cy}`} data-corner={`${cx},${cy}`} x={b.x - 4 + cx * (b.w + 8) - hs / 2} y={b.y - 4 + cy * (b.h + 8) - hs / 2} width={hs} height={hs} fill="var(--gr-color-surface-sunken)" stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: cx === cy ? 'nwse-resize' : 'nesw-resize' }} />
                 ))}
