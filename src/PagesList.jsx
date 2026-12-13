@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { TextField } from '@grass-ds/react/text-field'
 import { tilt, untilt } from './NotesList'
+import { t } from './i18n.js'
 
 const T = () => AbortSignal.timeout(8000)
 
@@ -15,14 +16,14 @@ export default function PagesList({ onOpen }) {
     fetch('/api/pages', { signal: T() })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
       .then(setPages)
-      .catch(() => setError('Could not load pages.'))
+      .catch(() => setError(t('Could not load pages.')))
   }, [])
 
   const open = (id) =>
     fetch(`/api/pages/${id}`, { signal: T() })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
       .then(onOpen)
-      .catch(() => setError('Could not open the page.'))
+      .catch(() => setError(t('Could not open the page.')))
 
   const add = async (e) => {
     e.preventDefault()
@@ -34,43 +35,43 @@ export default function PagesList({ onOpen }) {
       const { id } = await res.json()
       onOpen({ id, title, content: { strokes: [], texts: [] } })
     } catch {
-      setError('Could not create the page.')
+      setError(t('Could not create the page.'))
     }
   }
 
   const remove = async (p) => {
-    if (!confirm(`Delete "${p.title}"? This cannot be undone.`)) return
+    if (!confirm(`${t('Delete this page? This cannot be undone.')}\n"${p.title}"`)) return
     try {
       const res = await fetch(`/api/pages/${p.id}`, { method: 'DELETE', signal: T() })
       if (!res.ok && res.status !== 404) throw new Error(res.status)
       setPages(pages.filter((x) => x.id !== p.id))
     } catch {
-      setError('Could not delete the page.')
+      setError(t('Could not delete the page.'))
     }
   }
 
   return (
     <>
       <div style={{ marginBottom: 32 }}>
-        <Button onClick={() => setName('')}>Add new page</Button>
+        <Button onClick={() => setName('')}>{t('Add new page')}</Button>
       </div>
       {name !== null && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="page-title" onClose={() => setName(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={add} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h2 id="page-title" style={{ margin: 0 }}>New page</h2>
+            <h2 id="page-title" style={{ margin: 0 }}>{t('New page')}</h2>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              Page Name
+              {t('Page Name')}
               <TextField autoFocus maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <Button type="button" variant="secondary" onClick={() => setName(null)}>Cancel</Button>
-              <Button type="submit" disabled={!name.trim()}>Create</Button>
+              <Button type="button" variant="secondary" onClick={() => setName(null)}>{t('Cancel')}</Button>
+              <Button type="submit" disabled={!name.trim()}>{t('Create')}</Button>
             </div>
           </form>
         </dialog>
       )}
       {error && <p role="alert">{error}</p>}
-      {!pages ? error ? null : <p>Loading pages…</p> : pages.length === 0 ? <p>No unbinded pages yet.</p> : (
+      {!pages ? error ? null : <p>{t('Loading pages…')}</p> : pages.length === 0 ? <p>{t('No unbinded pages yet.')}</p> : (
         <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
           {pages.map((p, i) => (
             <li key={p.id} className="note-item" style={{ '--i': i }}>
@@ -79,7 +80,7 @@ export default function PagesList({ onOpen }) {
                 <span style={{ fontWeight: 600 }}>{p.title}</span>
               </button>
               <div className="note-actions">
-                <Button variant="danger" aria-label={`Delete ${p.title}`} title="Delete page" onClick={() => remove(p)}>
+                <Button variant="danger" aria-label={`${t('Delete page')}: ${p.title}`} title={t('Delete page')} onClick={() => remove(p)}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></svg>
                 </Button>
               </div>

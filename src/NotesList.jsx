@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import { t } from './i18n.js'
 
 const REQUEST_TIMEOUT_MS = 8000
 
@@ -84,7 +85,7 @@ export default function NotesList({ binderId, onOpen }) {
   }
 
   const removeNote = async (note) => {
-    if (!confirm(`Delete "${note.title}"? This cannot be undone.`)) return
+    if (!confirm(`${t('Delete this note? This cannot be undone.')}\n"${note.title}"`)) return
     setDeleteFailed(false)
     try {
       const res = await fetch(`/api/notes/${note.id}`, { method: 'DELETE', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
@@ -95,14 +96,14 @@ export default function NotesList({ binderId, onOpen }) {
     }
   }
 
-  if (error) return <p role="alert">Could not load notes.</p>
-  if (!notes) return <p>Loading notes…</p>
-  if (notes.length === 0) return <p>No notes created yet.</p>
+  if (error) return <p role="alert">{t('Could not load notes.')}</p>
+  if (!notes) return <p>{t('Loading notes…')}</p>
+  if (notes.length === 0) return <p>{t('No notes created yet.')}</p>
 
   return (
     <>
-    {openFailed && <p role="alert">Could not open the note.</p>}
-    {deleteFailed && <p role="alert">Could not delete the note.</p>}
+    {openFailed && <p role="alert">{t('Could not open the note.')}</p>}
+    {deleteFailed && <p role="alert">{t('Could not delete the note.')}</p>}
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
       {notes.map((note, i) => (
         <li key={note.id} className="note-item" data-note-id={note.id} style={{ position: 'relative', '--i': i }}>
@@ -113,8 +114,8 @@ export default function NotesList({ binderId, onOpen }) {
           <div className="note-actions">
             <Button
               variant="secondary"
-              aria-label={`Change color of ${note.title}`}
-              title="Change color"
+              aria-label={`${t('Change color')}: ${note.title}`}
+              title={t('Change color')}
               aria-expanded={openId === note.id}
               onClick={() => setOpenId(openId === note.id ? null : note.id)}
             >
@@ -125,8 +126,8 @@ export default function NotesList({ binderId, onOpen }) {
             </Button>
             <Button
               variant="danger"
-              aria-label={`Delete ${note.title}`}
-              title="Delete note"
+              aria-label={`${t('Delete note')}: ${note.title}`}
+              title={t('Delete note')}
               onClick={() => removeNote(note)}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -135,9 +136,9 @@ export default function NotesList({ binderId, onOpen }) {
             </Button>
           </div>
           {openId === note.id && (
-            <div role="group" aria-label="Note color" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
+            <div role="group" aria-label={t('Note color')} style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
               {Object.keys(COLORS).map((name) => (
-                <button key={name} type="button" aria-label={name} aria-pressed={note.color === name} onClick={() => pickColor(note.id, name)} style={{ all: 'unset', cursor: 'pointer', borderRadius: 6, padding: 2, outline: note.color === name ? '2px solid currentColor' : 'none' }}>
+                <button key={name} type="button" aria-label={t(name)} aria-pressed={note.color === name} onClick={() => pickColor(note.id, name)} style={{ all: 'unset', cursor: 'pointer', borderRadius: 6, padding: 2, outline: note.color === name ? '2px solid currentColor' : 'none' }}>
                   <img src={topicImg(name)} alt="" width="32" style={{ display: 'block' }} />
                 </button>
               ))}

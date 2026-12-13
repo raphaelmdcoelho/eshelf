@@ -5,6 +5,7 @@ import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 import { Markdown } from './Markdown.jsx'
+import { t as tr } from './i18n.js'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
@@ -376,7 +377,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
           <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? color : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
             <textarea
               autoFocus
-              aria-label={pending.list === 'stickers' ? 'Sticker markdown' : 'Text'}
+              aria-label={pending.list === 'stickers' ? tr('Sticker markdown') : tr('Text')}
               defaultValue={pending.text}
               onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : commitText(e.target.value))}
               onKeyDown={(e) => { if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
@@ -410,15 +411,15 @@ const clampZoom = (z) => Math.min(4, Math.max(0.25, z))
 export const ZoomItems = ({ zoom, setZoom }) => (
   <>
     <Pagination.Item>
-      <Button variant="secondary" aria-label="Zoom out" disabled={zoom <= 0.25} onClick={() => setZoom(clampZoom(zoom / ZOOM_STEP))}>−</Button>
+      <Button variant="secondary" aria-label={tr('Zoom out')} disabled={zoom <= 0.25} onClick={() => setZoom(clampZoom(zoom / ZOOM_STEP))}>−</Button>
     </Pagination.Item>
     <Pagination.Item>
-      <Button variant="secondary" aria-label="Zoom in" disabled={zoom >= 4} onClick={() => setZoom(clampZoom(zoom * ZOOM_STEP))}>+</Button>
+      <Button variant="secondary" aria-label={tr('Zoom in')} disabled={zoom >= 4} onClick={() => setZoom(clampZoom(zoom * ZOOM_STEP))}>+</Button>
     </Pagination.Item>
   </>
 )
 export const ZoomBar = (props) => (
-  <Pagination aria-label="Zoom" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
+  <Pagination aria-label={tr('Zoom')} style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
     <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
       <ZoomItems {...props} />
     </Pagination.List>
@@ -476,34 +477,34 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
   const al = it?.align ?? 'left'
   return (
     <Toolbar>
-      <Toolbar.Bar aria-label="Note toolbar">
+      <Toolbar.Bar aria-label={tr('Note toolbar')}>
         {GROUPS.map((group, g) => (
           <Fragment key={g}>
             {g > 0 && <Separator />}
             {group.map(([t, label]) => (
-              <Toolbar.Button key={t} aria-label={label} title={label} aria-pressed={tool === t} style={tool === t ? PRESSED : undefined} onClick={() => setTool(t)}>
+              <Toolbar.Button key={t} aria-label={tr(label)} title={tr(label)} aria-pressed={tool === t} style={tool === t ? PRESSED : undefined} onClick={() => setTool(t)}>
                 <Icon name={t} />
               </Toolbar.Button>
             ))}
           </Fragment>
         ))}
-        <Toolbar.Button aria-label="Grid" title="Grid" aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>
-        <Toolbar.Button aria-label="Clear" title="Clear" onClick={onClear}><Icon name="clear" /></Toolbar.Button>
+        <Toolbar.Button aria-label={tr('Grid')} title={tr('Grid')} aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>
+        <Toolbar.Button aria-label={tr('Clear')} title={tr('Clear')} onClick={onClear}><Icon name="clear" /></Toolbar.Button>
         <span style={{ marginLeft: 'auto' }} />
         {vis('color') && (
-          <Toolbar.Button panel="color" aria-label="Stroke color" title="Stroke color">
+          <Toolbar.Button panel="color" aria-label={tr('Stroke color')} title={tr('Stroke color')}>
             <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
           </Toolbar.Button>
         )}
-        {vis('weight') && <Toolbar.Button panel="weight" aria-label="Stroke weight" title="Stroke weight"><Icon name="weight" /></Toolbar.Button>}
-        {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>}
-        {moving && can.shape && <Toolbar.Button panel="shape" aria-label="Shape" title="Shape"><Icon name="shape" /></Toolbar.Button>}
-        {can.radius && <Toolbar.Button panel="radius" aria-label="Border radius" title="Border radius"><Icon name="radius" /></Toolbar.Button>}
-        {can.align && <Toolbar.Button panel="align" aria-label="Text alignment" title="Text alignment"><Icon name="align" /></Toolbar.Button>}
-        {vis('arrow') && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads"><Icon name="arrow" /></Toolbar.Button>}
+        {vis('weight') && <Toolbar.Button panel="weight" aria-label={tr('Stroke weight')} title={tr('Stroke weight')}><Icon name="weight" /></Toolbar.Button>}
+        {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label={tr('Smoothness')} title={tr('Smoothness')}><Icon name="smooth" /></Toolbar.Button>}
+        {moving && can.shape && <Toolbar.Button panel="shape" aria-label={tr('Shape')} title={tr('Shape')}><Icon name="shape" /></Toolbar.Button>}
+        {can.radius && <Toolbar.Button panel="radius" aria-label={tr('Border radius')} title={tr('Border radius')}><Icon name="radius" /></Toolbar.Button>}
+        {can.align && <Toolbar.Button panel="align" aria-label={tr('Text alignment')} title={tr('Text alignment')}><Icon name="align" /></Toolbar.Button>}
+        {vis('arrow') && <Toolbar.Button panel="arrow" aria-label={tr('Arrowheads')} title={tr('Arrowheads')}><Icon name="arrow" /></Toolbar.Button>}
       </Toolbar.Bar>
       {can.weight && (
-        <Toolbar.Bar panel="weight" aria-label="Stroke weight options">
+        <Toolbar.Bar panel="weight" aria-label={tr('Stroke weight options')}>
           {WEIGHTS.map((w) => (
             <Toolbar.Button key={w} aria-label={`${w}px`} title={`${w}px`} aria-pressed={weight === w} style={weight === w ? PRESSED : undefined} onClick={() => setW(w)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth={w} strokeLinecap="round" /></svg>
@@ -512,44 +513,44 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
         </Toolbar.Bar>
       )}
       {tool === 'draw' && (
-        <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
+        <Toolbar.Bar panel="smooth" aria-label={tr('Smoothness options')}>
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
-            <Toolbar.Button key={key} aria-pressed={smooth === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(smooth === key ? PRESSED : null) }} onClick={() => setSmooth(key)}>{label}</Toolbar.Button>
+            <Toolbar.Button key={key} aria-pressed={smooth === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(smooth === key ? PRESSED : null) }} onClick={() => setSmooth(key)}>{tr(label)}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
       {can.align && (
-        <Toolbar.Bar panel="align" aria-label="Text alignment options">
+        <Toolbar.Bar panel="align" aria-label={tr('Text alignment options')}>
           {Object.entries(ALIGNS).map(([key, label]) => (
-            <Toolbar.Button key={key} aria-pressed={al === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(al === key ? PRESSED : null) }} onClick={() => sel.edit({ align: key })}>{label}</Toolbar.Button>
+            <Toolbar.Button key={key} aria-pressed={al === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(al === key ? PRESSED : null) }} onClick={() => sel.edit({ align: key })}>{tr(label)}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
       {can.shape && (
-        <Toolbar.Bar panel={moving ? 'shape' : undefined} aria-label="Shape options">
+        <Toolbar.Bar panel={moving ? 'shape' : undefined} aria-label={tr('Shape options')}>
           {Object.entries(SHAPES).map(([key, label]) => (
-            <Toolbar.Button key={key} aria-pressed={sk === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(sk === key ? PRESSED : null) }} onClick={() => setSk(key)}>{label}</Toolbar.Button>
+            <Toolbar.Button key={key} aria-pressed={sk === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(sk === key ? PRESSED : null) }} onClick={() => setSk(key)}>{tr(label)}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
       {can.shape && sk !== 'circle' && (
-        <Toolbar.Bar panel="radius" aria-label="Border radius options">
+        <Toolbar.Bar panel="radius" aria-label={tr('Border radius options')}>
           {RADII.map((r) => (
             <Toolbar.Button key={r} aria-pressed={rad === r} style={{ aspectRatio: 'auto', padding: '0 12px', ...(rad === r ? PRESSED : null) }} onClick={() => setRad(r)}>{r}px</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
       {can.arrow && (
-        <Toolbar.Bar panel="arrow" aria-label="Arrowhead options">
+        <Toolbar.Bar panel="arrow" aria-label={tr('Arrowhead options')}>
           {Object.entries(ARROWS).map(([key, label]) => (
-            <Toolbar.Button key={key} aria-pressed={ak === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(ak === key ? PRESSED : null) }} onClick={() => setAk(key)}>{label}</Toolbar.Button>
+            <Toolbar.Button key={key} aria-pressed={ak === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(ak === key ? PRESSED : null) }} onClick={() => setAk(key)}>{tr(label)}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
       {can.color && (
-        <Toolbar.Bar panel="color" aria-label="Stroke color options">
+        <Toolbar.Bar panel="color" aria-label={tr('Stroke color options')}>
           {Object.entries(COLORS).map(([c, label]) => (
-            <Toolbar.Button key={c} aria-label={label} title={label} aria-pressed={color === c} style={color === c ? PRESSED : undefined} onClick={() => setColor(c)}>
+            <Toolbar.Button key={c} aria-label={tr(label)} title={tr(label)} aria-pressed={color === c} style={color === c ? PRESSED : undefined} onClick={() => setColor(c)}>
               <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': c }} />
             </Toolbar.Button>
           ))}
@@ -613,7 +614,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
     if (snap === lastSaved.current || !latest.current[0].trim()) return
     lastSaved.current = snap
     queue.current = queue.current.then(async () => {
-      setStatus('Saving…')
+      setStatus(tr('Saving…'))
       try {
         const res = await fetch(idRef.current ? `/api/notes/${idRef.current}` : '/api/notes', {
           method: idRef.current ? 'PUT' : 'POST',
@@ -623,10 +624,10 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         })
         if (!res.ok) throw new Error(res.status)
         idRef.current = (await res.json()).id
-        setStatus('Saved.')
+        setStatus(tr('Saved.'))
       } catch {
         lastSaved.current = '' // retry on next change
-        setStatus('Could not save.')
+        setStatus(tr('Could not save.'))
       }
     })
   }
@@ -641,8 +642,8 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const nameField = editingName ? (
     <input
       autoFocus
-      aria-label="Note name"
-      placeholder="Note name"
+      aria-label={tr('Note name')}
+      placeholder={tr('Note name')}
       value={title}
       maxLength={200}
       onChange={(e) => setTitle(e.target.value)}
@@ -651,7 +652,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
       style={{ ...nameStyle, borderBottom: '2px solid currentColor', outline: 'none' }}
     />
   ) : (
-    <button type="button" title="Click to rename" onClick={() => setEditingName(true)} style={{ ...nameStyle, width: 'fit-content', cursor: 'text' }}>
+    <button type="button" title={tr('Click to rename')} onClick={() => setEditingName(true)} style={{ ...nameStyle, width: 'fit-content', cursor: 'text' }}>
       {title}
     </button>
   )
@@ -660,13 +661,13 @@ export default function NoteEditor({ initial, binderId, onBack }) {
     <Breadcrumb aria-label="Breadcrumb" style={item ? { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' } : { marginBottom: 16 }}>
         <Breadcrumb.List>
           <Breadcrumb.Item>
-            <Breadcrumb.Link as="button" type="button" onClick={onBack}>Notes</Breadcrumb.Link>
+            <Breadcrumb.Link as="button" type="button" onClick={onBack}>{tr('Notes')}</Breadcrumb.Link>
           </Breadcrumb.Item>
           <Breadcrumb.Item>
             {item ? (
-              <Breadcrumb.Link as="button" type="button" onClick={() => setView(null)}>{title || 'New note'}</Breadcrumb.Link>
+              <Breadcrumb.Link as="button" type="button" onClick={() => setView(null)}>{title || tr('New note')}</Breadcrumb.Link>
             ) : (
-              <Breadcrumb.Link aria-current="page">{title || 'New note'}</Breadcrumb.Link>
+              <Breadcrumb.Link aria-current="page">{title || tr('New note')}</Breadcrumb.Link>
             )}
           </Breadcrumb.Item>
           {item && (
@@ -684,11 +685,11 @@ export default function NoteEditor({ initial, binderId, onBack }) {
       {item && (
         <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100vw', marginInline: 'calc(50% - 50vw)', paddingInline: 16, boxSizing: 'border-box' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 0, flex: '0 0 360px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
-          Item Name
+          {tr('Item Name')}
           {/* Uncontrolled so a blank value can be rejected on blur; key resets it to the saved title. */}
           <input
             key={item.title}
-            aria-label="Item name"
+            aria-label={tr('Item name')}
             defaultValue={item.title}
             maxLength={200}
             onBlur={(e) => e.target.value.trim() ? renameItem(e.target.value.trim()) : (e.target.value = item.title)}
@@ -707,32 +708,32 @@ export default function NoteEditor({ initial, binderId, onBack }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <Toolbar>
               {/* no tools here, so the bar is only given the height it has on the editor pages */}
-              <Toolbar.Bar aria-label="Note toolbar" style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
+              <Toolbar.Bar aria-label={tr('Note toolbar')} style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
             </Toolbar>
           </div>
           {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
-          <Button onClick={() => setAdding(true)} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>Add item</Button>
+          <Button onClick={() => setAdding(true)} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{tr('Add item')}</Button>
         </div>
       )}
       {adding && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={addItem} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h2 id="item-info-title" style={{ margin: 0 }}>Item information</h2>
+            <h2 id="item-info-title" style={{ margin: 0 }}>{tr('Item information')}</h2>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              Item Name
+              {tr('Item Name')}
               <TextField autoFocus value={newItem} onChange={(e) => setNewItem(e.target.value)} />
             </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <Button type="button" variant="secondary" onClick={cancelAdd}>Cancel</Button>
-              <Button type="submit">Save</Button>
+              <Button type="button" variant="secondary" onClick={cancelAdd}>{tr('Cancel')}</Button>
+              <Button type="submit">{tr('Save')}</Button>
             </div>
           </form>
         </dialog>
       )}
 
       {!item ? (
-        <section aria-label="Summary">
-          <h2 style={{ margin: '12px 0 0' }}>Summary</h2>
+        <section aria-label={tr('Summary')}>
+          <h2 style={{ margin: '12px 0 0' }}>{tr('Summary')}</h2>
           {nameField}
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {items.map((it, i) => (
@@ -740,7 +741,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
                 <a href="#" onClick={(e) => { e.preventDefault(); setView({ i, p: 0 }) }}>{it.title}</a>
                 {/* dotted leader, like a book's table of contents */}
                 <span aria-hidden="true" style={{ flex: 1, borderBottom: '2px dotted currentColor', opacity: 0.4 }} />
-                <span>{it.pages.length} {it.pages.length === 1 ? 'page' : 'pages'}</span>
+                <span>{it.pages.length} {tr(it.pages.length === 1 ? 'page' : 'pages')}</span>
               </li>
             ))}
           </ul>
@@ -748,27 +749,27 @@ export default function NoteEditor({ initial, binderId, onBack }) {
       ) : (
         <section aria-label={item.title}>
           <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
-          <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
+          <Pagination aria-label={tr('Pagination')} style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
               <Pagination.Item>
-                <Pagination.Link as="button" type="button" aria-label="Previous page" aria-disabled={view.p === 0} disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>Previous</Pagination.Link>
+                <Pagination.Link as="button" type="button" aria-label={tr('Previous page')} aria-disabled={view.p === 0} disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>{tr('Previous')}</Pagination.Link>
               </Pagination.Item>
               <Pagination.Item>
-                <Pagination.Link as="span" aria-current="page">Page {view.p + 1} of {item.pages.length}</Pagination.Link>
+                <Pagination.Link as="span" aria-current="page">{tr('Page')} {view.p + 1} / {item.pages.length}</Pagination.Link>
               </Pagination.Item>
               <Pagination.Item>
                 {/* On the last page, Next adds a new page instead of moving. */}
                 <Pagination.Link
                   as="button"
                   type="button"
-                  aria-label={view.p === item.pages.length - 1 ? 'Add page' : 'Next page'}
+                  aria-label={view.p === item.pages.length - 1 ? tr('Add page') : tr('Next page')}
                   onClick={() => (view.p === item.pages.length - 1 ? addPage(view.i) : setView({ ...view, p: view.p + 1 }))}
-                >Next</Pagination.Link>
+                >{tr('Next')}</Pagination.Link>
               </Pagination.Item>
               {item.pages.length >= 2 && (
                 <Pagination.Item>
-                  <Button variant="secondary" aria-label="Remove current page" onClick={removePage}>Remove page</Button>
+                  <Button variant="secondary" aria-label={tr('Remove current page')} onClick={removePage}>{tr('Remove page')}</Button>
                 </Pagination.Item>
               )}
               <ZoomItems zoom={zoom} setZoom={setZoom} />

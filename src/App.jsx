@@ -8,6 +8,7 @@ import PagesList from './PagesList.jsx'
 import PageEditor from './PageEditor.jsx'
 import NoteEditor from './NoteEditor.jsx'
 import Help from './Help.jsx'
+import { t, getLang, setLang } from './i18n.js'
 
 const getInitialTheme = () =>
   localStorage.getItem('theme') ??
@@ -15,10 +16,11 @@ const getInitialTheme = () =>
 
 export default function App() {
   const [theme, setTheme] = useState(getInitialTheme)
+  const [lang, setLangState] = useState(getLang) // changing it re-renders the whole tree, which reads t() on render
   const [menuOpen, setMenuOpen] = useState(false)
   const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'help'
   const [binder, setBinder] = useState(null) // null = binders page, else the opened binder
-  const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded' | 'schedule'
+  const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded' | 'schedule' | 'activity'
   const [pageEditing, setPageEditing] = useState(null) // an unbound page being edited
   const [editing, setEditing] = useState(null) // null = list, {} = new note, else the opened note
 
@@ -40,18 +42,22 @@ export default function App() {
     return () => document.removeEventListener('click', close)
   }, [menuOpen])
 
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+  const nextLang = lang === 'en' ? 'pt-BR' : 'en'
+
   const next = theme === 'dark' ? 'light' : 'dark'
 
   return (
     <>
       <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 16px', background: 'var(--gr-color-surface-raised)', width: '100vw', marginInline: 'calc(50% - 50vw)', boxSizing: 'border-box', borderBottom: '1px solid var(--gr-color-border-default)' }}>
-        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label="EShelf home" onClick={(e) => { e.preventDefault(); setEditing(null); setPageEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 40, borderRadius: 4 }} /></a></h1>
+        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label={t('EShelf home')} onClick={(e) => { e.preventDefault(); setEditing(null); setPageEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 40, borderRadius: 4 }} /></a></h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }} data-menu>
-          <Button variant="secondary" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
+          <Button variant="secondary" aria-label={t('Switch language')} title={t('Switch language')} onClick={() => { setLang(nextLang); setLangState(nextLang) }}>{lang === 'en' ? 'EN' : 'PT'}</Button>
+          <Button variant="secondary" aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
           {menuOpen && (
             <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
-              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Configuration</a>
-              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('help') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>Help</a>
+              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Configuration')}</a>
+              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('help') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Help')}</a>
             </div>
           )}
         </div>
@@ -61,7 +67,7 @@ export default function App() {
           <Help />
         ) : view === 'configuration' ? (
           <Button variant="secondary" onClick={() => setTheme(next)}>
-            {next === 'dark' ? 'Dark' : 'Light'}
+            {t(next === 'dark' ? 'Dark' : 'Light')}
           </Button>
         ) : editing ? (
           <NoteEditor key={editing.id} binderId={binder.id} initial={editing} onBack={() => setEditing(null)} />
@@ -70,16 +76,17 @@ export default function App() {
         ) : !binder ? (
           <>
             <Tabs value={tab} onValueChange={setTab}>
-              <Tabs.List aria-label="Home" style={{ marginBottom: 16 }}>
-                <Tabs.Tab value="binded">Binded</Tabs.Tab>
-                <Tabs.Tab value="unbinded">Unbinded</Tabs.Tab>
-                <Tabs.Tab value="schedule">Schedule</Tabs.Tab>
+              <Tabs.List aria-label={t('Home')} style={{ marginBottom: 16 }}>
+                <Tabs.Tab value="binded">{t('Binded')}</Tabs.Tab>
+                <Tabs.Tab value="unbinded">{t('Unbinded')}</Tabs.Tab>
+                <Tabs.Tab value="schedule">{t('Schedule')}</Tabs.Tab>
+                <Tabs.Tab value="activity">{t('Activity')}</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="binded">
                 <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
                   <Breadcrumb.List>
                     <Breadcrumb.Item>
-                      <Breadcrumb.Link aria-current="page">Binders</Breadcrumb.Link>
+                      <Breadcrumb.Link aria-current="page">{t('Binders')}</Breadcrumb.Link>
                     </Breadcrumb.Item>
                   </Breadcrumb.List>
                 </Breadcrumb>
@@ -89,13 +96,14 @@ export default function App() {
                 <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
                   <Breadcrumb.List>
                     <Breadcrumb.Item>
-                      <Breadcrumb.Link aria-current="page">Pages</Breadcrumb.Link>
+                      <Breadcrumb.Link aria-current="page">{t('Pages')}</Breadcrumb.Link>
                     </Breadcrumb.Item>
                   </Breadcrumb.List>
                 </Breadcrumb>
                 <PagesList onOpen={setPageEditing} />
               </Tabs.Panel>
               <Tabs.Panel value="schedule" />
+              <Tabs.Panel value="activity" />
             </Tabs>
           </>
         ) : (
@@ -103,7 +111,7 @@ export default function App() {
             <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
               <Breadcrumb.List>
                 <Breadcrumb.Item>
-                  <Breadcrumb.Link as="button" type="button" onClick={() => setBinder(null)}>Binders</Breadcrumb.Link>
+                  <Breadcrumb.Link as="button" type="button" onClick={() => setBinder(null)}>{t('Binders')}</Breadcrumb.Link>
                 </Breadcrumb.Item>
                 <Breadcrumb.Item>
                   <Breadcrumb.Link aria-current="page">{binder.title}</Breadcrumb.Link>
@@ -111,14 +119,14 @@ export default function App() {
               </Breadcrumb.List>
             </Breadcrumb>
             <div style={{ marginBottom: 32 }}>
-              <Button onClick={() => setEditing({})}>Add new note</Button>
+              <Button onClick={() => setEditing({})}>{t('Add new note')}</Button>
             </div>
             <NotesList binderId={binder.id} onOpen={setEditing} />
           </>
         )}
       </main>
       <footer style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: 'var(--gr-color-surface-raised)', padding: '12px 16px', borderTop: '1px solid var(--gr-color-border-default)' }}>
-        <p style={{ margin: 0 }}>Your digital bookshelf.</p>
+        <p style={{ margin: 0 }}>{t('Your digital bookshelf.')}</p>
       </footer>
     </>
   )

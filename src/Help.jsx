@@ -1,4 +1,6 @@
-const S = ({ title, children }) => <section style={{ marginBottom: 24 }}><h2>{title}</h2>{children}</section>
+import { t } from './i18n.js'
+
+const S = ({ title, children }) => <section style={{ marginBottom: 24 }}><h2>{t(title)}</h2>{children}</section>
 
 const TOOLS = [
   ['Hand', 'Pan the canvas by dragging. The middle mouse button pans temporarily with any tool.'],
@@ -24,30 +26,30 @@ const KEYS = [
   ['Enter', 'Confirm a rename.'],
 ]
 
-const Rows = ({ rows }) => <dl style={{ margin: 0 }}>{rows.map(([k, v]) => <div key={k} style={{ display: 'flex', gap: 16, padding: '4px 0' }}><dt style={{ flex: '0 0 180px', fontWeight: 600 }}>{k}</dt><dd style={{ margin: 0 }}>{v}</dd></div>)}</dl>
+const Rows = ({ rows }) => <dl style={{ margin: 0 }}>{rows.map(([k, v]) => <div key={k} style={{ display: 'flex', gap: 16, padding: '4px 0' }}><dt style={{ flex: '0 0 180px', fontWeight: 600 }}>{t(k)}</dt><dd style={{ margin: 0 }}>{t(v)}</dd></div>)}</dl>
 
 export default function Help() {
   return (
     <article style={{ maxWidth: 760, margin: '0 auto', textAlign: 'left' }}>
-      <h1>EShelf manual</h1>
-      <S title="Purpose"><p>EShelf is your digital bookshelf: binders hold notes, notes hold sheets, and sheets are canvases for drawing, text and mind maps. Standalone pages are unbound canvases you can keep or add to a note later.</p></S>
+      <h1>{t('EShelf manual')}</h1>
+      <S title="Purpose"><p>{t('EShelf is your digital bookshelf: binders hold notes, notes hold sheets, and sheets are canvases for drawing, text and mind maps. Standalone pages are unbound canvases you can keep or add to a note later.')}</p></S>
       <S title="How to use">
         <ol>
-          <li>On <b>Binded</b>, create a binder and open it.</li>
-          <li>Click <b>Add new note</b>, then add sheets and draw on the canvas with the toolbar.</li>
-          <li>Use <b>Unbinded</b> for standalone pages that belong to no binder.</li>
-          <li>Click a note or sheet name to rename it. Changes are saved automatically.</li>
-          <li>Pick the theme (light or dark) under <b>Configuration</b> in the ☰ menu.</li>
+          <li>{t('On')} <b>{t('Binded')}</b>, {t('create a binder and open it.')}</li>
+          <li>{t('Click')} <b>{t('Add new note')}</b>, {t('then add sheets and draw on the canvas with the toolbar.')}</li>
+          <li>{t('Use')} <b>{t('Unbinded')}</b> {t('for standalone pages that belong to no binder.')}</li>
+          <li>{t('Click a note or sheet name to rename it. Changes are saved automatically.')}</li>
+          <li>{t('Pick the theme (light or dark) under')} <b>{t('Configuration')}</b> {t('in the ☰ menu.')}</li>
         </ol>
       </S>
       <S title="Shortcuts"><Rows rows={KEYS} /></S>
       <S title="Types of tools">
         <ul>
-          <li><b>Navigate:</b> Hand, Move</li>
-          <li><b>Create:</b> Draw, Shape, Text, Sticker, Link</li>
-          <li><b>Erase:</b> Eraser, Rubber</li>
-          <li><b>Canvas options:</b> Grid, Clear, Zoom</li>
-          <li><b>Item options</b> (color, weight, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.</li>
+          <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Move')}</li>
+          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Link')}</li>
+          <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
+          <li><b>{t('Canvas options:')}</b> {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
+          <li><b>{t('Item options')}</b> {t('(color, weight, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>
         </ul>
       </S>
       <S title="Tools available"><Rows rows={[...TOOLS, ...OPTIONS]} /></S>
