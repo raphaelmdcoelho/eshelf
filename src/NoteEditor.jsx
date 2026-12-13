@@ -270,7 +270,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     const { list } = pending
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
-      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color }) }] })
+      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align }) }] })
       if (idx == null) onTool('move') // a newly created element hands over to the move tool
     }
     else if (idx != null) onChange(without(list, idx))
@@ -279,6 +279,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   useEffect(() => {
     const onKey = (e) => {
       const it = byId(selected)
+      if (e.key === 'Escape') { setLive(null); setLiveShape(null); setLinking(null); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
       onChange(it.kind === 'link' ? { ...page, links: links.filter((l) => !dangling(links, [selected]).has(l.id)) } : without(`${it.kind}s`, it.i))
       setSelected(null)
@@ -339,7 +340,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h }}><div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div></div>
+              <div style={{ zoom, width: t.w, height: t.h }}><div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%', textAlign: t.align }}>{t.text}</div></div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
@@ -369,8 +370,9 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
               autoFocus
               aria-label={pending.list === 'stickers' ? 'Sticker markdown' : 'Text'}
               defaultValue={pending.text}
-              onBlur={(e) => commitText(e.target.value)}
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom }}
+              onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : commitText(e.target.value))}
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom, textAlign: pending.align }}
             />
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
@@ -430,6 +432,7 @@ const ICONS = {
   sticker: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
   grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
   radius: 'M4 20V10a6 6 0 0 1 6-6h10',
+  align: 'M3 5h18M3 10h18M3 15h18M3 20h18',
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
@@ -437,6 +440,7 @@ const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLineca
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
+const ALIGNS = { left: 'Left', center: 'Center', right: 'Right', justify: 'Justify' }
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
@@ -445,10 +449,9 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
   const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link' }[tool]
-  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', shape: kind === 'shape', arrow: kind === 'link' }
+  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' }
   can.radius = false // set below, once the shape kind is known
-  const vis = (k) => moving || can[k]
-  const off = (k) => moving && !can[k]
+  const vis = (k) => can[k]
   const it = moving && sel?.it
   const color = it ? it.color ?? 'currentColor' : c0
   const setColor = (v) => (it ? sel.edit({ color: v }) : set0(v))
@@ -462,6 +465,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
   can.radius = can.shape && sk !== 'circle'
   const ak = it ? it.arrow ?? 'none' : arrowKind
   const setAk = (v) => (it ? sel.edit({ arrow: v }) : setArrowKind(v))
+  const al = it?.align ?? 'left'
   return (
     <Toolbar>
       <Toolbar.Bar aria-label="Note toolbar">
@@ -479,15 +483,16 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
         <Toolbar.Button aria-label="Clear" title="Clear" onClick={onClear}><Icon name="clear" /></Toolbar.Button>
         <span style={{ marginLeft: 'auto' }} />
         {vis('color') && (
-          <Toolbar.Button panel="color" aria-label="Stroke color" title="Stroke color" disabled={off('color')}>
+          <Toolbar.Button panel="color" aria-label="Stroke color" title="Stroke color">
             <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
           </Toolbar.Button>
         )}
-        {vis('weight') && <Toolbar.Button panel="weight" aria-label="Stroke weight" title="Stroke weight" disabled={off('weight')}><Icon name="weight" /></Toolbar.Button>}
-        {(tool === 'draw' || moving) && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness" disabled={moving}><Icon name="smooth" /></Toolbar.Button>}
-        {moving && <Toolbar.Button panel="shape" aria-label="Shape" title="Shape" disabled={off('shape')}><Icon name="shape" /></Toolbar.Button>}
-        {vis('shape') && <Toolbar.Button panel="radius" aria-label="Border radius" title="Border radius" disabled={moving ? !can.radius : sk === 'circle'}><Icon name="radius" /></Toolbar.Button>}
-        {vis('arrow') && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads" disabled={off('arrow')}><Icon name="arrow" /></Toolbar.Button>}
+        {vis('weight') && <Toolbar.Button panel="weight" aria-label="Stroke weight" title="Stroke weight"><Icon name="weight" /></Toolbar.Button>}
+        {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>}
+        {moving && can.shape && <Toolbar.Button panel="shape" aria-label="Shape" title="Shape"><Icon name="shape" /></Toolbar.Button>}
+        {can.radius && <Toolbar.Button panel="radius" aria-label="Border radius" title="Border radius"><Icon name="radius" /></Toolbar.Button>}
+        {can.align && <Toolbar.Button panel="align" aria-label="Text alignment" title="Text alignment"><Icon name="align" /></Toolbar.Button>}
+        {vis('arrow') && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads"><Icon name="arrow" /></Toolbar.Button>}
       </Toolbar.Bar>
       {can.weight && (
         <Toolbar.Bar panel="weight" aria-label="Stroke weight options">
@@ -502,6 +507,13 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, rad
         <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
             <Toolbar.Button key={key} aria-pressed={smooth === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(smooth === key ? PRESSED : null) }} onClick={() => setSmooth(key)}>{label}</Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {can.align && (
+        <Toolbar.Bar panel="align" aria-label="Text alignment options">
+          {Object.entries(ALIGNS).map(([key, label]) => (
+            <Toolbar.Button key={key} aria-pressed={al === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(al === key ? PRESSED : null) }} onClick={() => sel.edit({ align: key })}>{label}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
