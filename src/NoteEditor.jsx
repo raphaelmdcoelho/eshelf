@@ -104,7 +104,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
   const click = (e) => {
-    if (tool === 'text') return !pending && setPending(point(e))
+    if (tool === 'text') return !pending && setPending({ x: point(e)[0], y: point(e)[1], w: 160, h: 60 })
     if (tool !== 'node' || editing) return
     const p = point(e)
     const parent = nodeAt(p)
@@ -125,7 +125,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
   const byId = (id) => nodes.find((n) => n.id === id)
   const editNode = editing && byId(editing)
   const commitText = (value) => {
-    if (value.trim()) onChange({ ...page, texts: [...page.texts, { x: pending[0], y: pending[1], text: value.trim() }] })
+    if (value.trim()) onChange({ ...page, texts: [...page.texts, { x: pending.x, y: pending.y, w: pending.w, h: pending.h, text: value.trim() }] })
     setPending(null)
   }
   const erase = (kind, i) => tool === 'erase' && onChange({ ...page, [kind]: page[kind].filter((_, n) => n !== i) })
@@ -162,7 +162,11 @@ export function Page({ page, smooth, color, tool, onChange }) {
               {editing !== n.id && <text x={n.x} y={n.y} textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="20">{n.text}</text>}
             </g>
           ))}
-          {shown.texts.map((t, i) => (
+          {shown.texts.map((t, i) => t.w ? (
+            <foreignObject key={i} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
+            </foreignObject>
+          ) : (
             <text key={i} data-move={`text:${i}`} x={t.x} y={t.y} fill="currentColor" fontSize="24" onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>{t.text}</text>
           ))}
           </g>
@@ -178,13 +182,29 @@ export function Page({ page, smooth, color, tool, onChange }) {
           />
         )}
         {pending && (
-          <TextField
-            autoFocus
-            aria-label="Text"
-            style={{ position: 'absolute', left: pending[0] + pan[0], top: pending[1] + pan[1], transform: 'translateY(-50%)' }}
-            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-            onBlur={(e) => commitText(e.target.value)}
-          />
+          <div style={{ position: 'absolute', left: pending.x + pan[0], top: pending.y + pan[1], width: pending.w, height: pending.h, border: '1px solid black', background: 'transparent', boxSizing: 'border-box' }}>
+            <textarea
+              autoFocus
+              aria-label="Text"
+              onBlur={(e) => commitText(e.target.value)}
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 }}
+            />
+            {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
+              <span
+                key={`${cx}${cy}`}
+                onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId) }} // preventDefault keeps the textarea focused
+                onPointerMove={(e) => {
+                  if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                  const r = e.currentTarget.parentElement.getBoundingClientRect()
+                  const x2 = cx ? e.clientX : r.right, y2 = cy ? e.clientY : r.bottom
+                  const x1 = cx ? r.left : e.clientX, y1 = cy ? r.top : e.clientY
+                  if (x2 - x1 < 40 || y2 - y1 < 30) return
+                  setPending({ x: pending.x + (x1 - r.left), y: pending.y + (y1 - r.top), w: Math.round(x2 - x1), h: Math.round(y2 - y1) })
+                }}
+                style={{ position: 'absolute', [cx ? 'right' : 'left']: -5, [cy ? 'bottom' : 'top']: -5, width: 9, height: 9, background: 'white', border: '1px solid black', cursor: cx === cy ? 'nwse-resize' : 'nesw-resize', touchAction: 'none' }}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>
