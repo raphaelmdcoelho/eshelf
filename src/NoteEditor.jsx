@@ -182,12 +182,12 @@ export function Page({ page, smooth, color, tool, onChange }) {
           />
         )}
         {pending && (
-          <div style={{ position: 'absolute', left: pending.x + pan[0], top: pending.y + pan[1], width: pending.w, height: pending.h, border: '1px solid black', background: 'transparent', boxSizing: 'border-box' }}>
+          <div style={{ position: 'absolute', left: pending.x + pan[0], top: pending.y + pan[1], width: pending.w, height: pending.h, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box' }}>
             <textarea
               autoFocus
               aria-label="Text"
               onBlur={(e) => commitText(e.target.value)}
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 }}
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 }}
             />
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
@@ -201,7 +201,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
                   if (x2 - x1 < 40 || y2 - y1 < 30) return
                   setPending({ x: pending.x + (x1 - r.left), y: pending.y + (y1 - r.top), w: Math.round(x2 - x1), h: Math.round(y2 - y1) })
                 }}
-                style={{ position: 'absolute', [cx ? 'right' : 'left']: -5, [cy ? 'bottom' : 'top']: -5, width: 9, height: 9, background: 'white', border: '1px solid black', cursor: cx === cy ? 'nwse-resize' : 'nesw-resize', touchAction: 'none' }}
+                style={{ position: 'absolute', [cx ? 'right' : 'left']: -5, [cy ? 'bottom' : 'top']: -5, width: 9, height: 9, background: 'var(--gr-color-surface-sunken)', border: '1px solid var(--gr-color-text-default)', cursor: cx === cy ? 'nwse-resize' : 'nesw-resize', touchAction: 'none' }}
               />
             ))}
           </div>
@@ -444,7 +444,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
           <Page key={`${view.i}-${view.p}`} smooth={smooth} color={color} tool={tool} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
-            <Pagination.List style={{ background: 'Canvas', borderRadius: 8, padding: 4 }}>
+            <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
               <Pagination.Item>
                 <Pagination.Link as="button" type="button" aria-label="Previous page" aria-disabled={view.p === 0} disabled={view.p === 0} onClick={() => setView({ ...view, p: view.p - 1 })}>Previous</Pagination.Link>
               </Pagination.Item>
@@ -470,7 +470,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       )}
 
-      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', background: 'Canvas', borderTop: '1px solid var(--gr-color-border-default)' }}>
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 49, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 16, padding: '12px 16px', background: 'var(--gr-color-surface-sunken)', borderTop: '1px solid var(--gr-color-border-default)' }}>
         <span role="status">{status}</span>
       </div>
     </div>
