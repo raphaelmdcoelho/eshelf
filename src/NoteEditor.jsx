@@ -7,6 +7,7 @@ import { TextField } from '@grass-ds/react/text-field'
 import { Markdown } from './Markdown.jsx'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [] })
+const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
 const SHAPES = { rectangle: 'Rectangle', triangle: 'Triangle', circle: 'Circle' }
 // Ids of what moves with an item: itself, or for a link (no position of its own) everything at its ends, links included.
 const ends = (page, id) => { const l = page.links.find((k) => k.id === id); return l ? [...ends(page, l.from), ...ends(page, l.to)] : [id] }
@@ -83,7 +84,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, smooth, shapeKind, color, tool, grid, zoom = 1, onChange }) {
+export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
@@ -152,7 +153,9 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, grid, zoom = 1
     if (linking) {
       const to = itemAt(e)
       const dup = (l) => (l.from === linking.from && l.to === to) || (l.to === linking.from && l.from === to)
-      if (to && to !== linking.from && !links.some(dup)) onChange({ ...page, links: [...links, { id: uid(), from: linking.from, to }] })
+      if (to === linking.from) { // a plain click on a link sets its arrowhead
+        if (links.some((l) => l.id === to)) onChange({ ...page, links: links.map((l) => l.id === to ? { ...l, arrow: arrowKind } : l) })
+      } else if (to && !links.some(dup)) onChange({ ...page, links: [...links, { id: uid(), from: linking.from, to, arrow: arrowKind }] })
       setLinking(null)
     }
     if (liveShape) {
@@ -227,9 +230,10 @@ export function Page({ page: raw, smooth, shapeKind, color, tool, grid, zoom = 1
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
+          <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs>
           {links.map((l, i) => byId(l.from) && byId(l.to) && (
             <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" markerStart={l.arrow === 'start' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} markerEnd={l.arrow === 'end' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} />
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
             </g>
           ))}
@@ -303,6 +307,7 @@ const ICONS = {
   move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
   draw: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   text: 'M4 7V4h16v3M9 20h6M12 4v16',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
@@ -318,7 +323,7 @@ const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' 
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, grid, setGrid, onClear }) {
+export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear }) {
   const canColor = tool === 'draw' || tool === 'shape'
   return (
     <Toolbar>
@@ -335,10 +340,14 @@ export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKin
         ))}
         <Toolbar.Button aria-label="Grid" title="Grid" aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>
         <Toolbar.Button aria-label="Clear" title="Clear" onClick={onClear}><Icon name="clear" /></Toolbar.Button>
-        <Toolbar.Button panel="color" disabled={!canColor} aria-label="Stroke color" title="Stroke color" style={{ marginLeft: 'auto' }}>
-          <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
-        </Toolbar.Button>
-        <Toolbar.Button panel="smooth" disabled={tool !== 'draw'} aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>
+        <span style={{ marginLeft: 'auto' }} />
+        {canColor && (
+          <Toolbar.Button panel="color" aria-label="Stroke color" title="Stroke color">
+            <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
+          </Toolbar.Button>
+        )}
+        {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>}
+        {tool === 'link' && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads"><Icon name="arrow" /></Toolbar.Button>}
       </Toolbar.Bar>
       {tool === 'draw' && (
         <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
@@ -351,6 +360,13 @@ export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKin
         <Toolbar.Bar aria-label="Shape options">
           {Object.entries(SHAPES).map(([key, label]) => (
             <Toolbar.Button key={key} aria-pressed={shapeKind === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(shapeKind === key ? PRESSED : null) }} onClick={() => setShapeKind(key)}>{label}</Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {tool === 'link' && (
+        <Toolbar.Bar panel="arrow" aria-label="Arrowhead options">
+          {Object.entries(ARROWS).map(([key, label]) => (
+            <Toolbar.Button key={key} aria-pressed={arrowKind === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(arrowKind === key ? PRESSED : null) }} onClick={() => setArrowKind(key)}>{label}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
@@ -380,6 +396,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [smooth, setSmooth] = useState('smooth')
   const [grid, setGrid] = useState(false)
   const [shapeKind, setShapeKind] = useState('rectangle')
+  const [arrowKind, setArrowKind] = useState('none')
   const [color, setColor] = useState('currentColor')
 
   const item = view && items[view.i]
@@ -505,7 +522,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -551,7 +568,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} shapeKind={shapeKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>

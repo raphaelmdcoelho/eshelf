@@ -25,8 +25,8 @@ Free text placed at a point on a canvas, as annotation.
 _Avoid_: Label
 
 **Link**:
-An undirected curved connection between two items (stroke, Text or shape) on a canvas.
-_Avoid_: Edge, arrow, connector
+A curved connection between two items (stroke, Text or shape) on a canvas, with an arrowhead at no end, either end or both.
+_Avoid_: Edge, connector
 
 **Mind map**:
 Text, strokes and shapes joined by Links on a Sheet or Page canvas.
