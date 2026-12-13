@@ -37,6 +37,9 @@ const snap = (b, [px, py]) => {
   const k = m.indexOf(Math.min(...m)), X = k === 0 ? b.x : k === 1 ? b.x + b.w : x, Y = k === 2 ? b.y : k === 3 ? b.y + b.h : y
   return [b.w ? (X - b.x) / b.w : .5, b.h ? (Y - b.y) / b.h : .5]
 }
+// foreignObject props that lay HTML out at on-screen size (zoom via CSS) and undo the parent's scale, so text is rasterized crisp instead of upscaled.
+const crisp = (t, zoom) => ({ width: t.w * zoom, height: t.h * zoom, transform: `translate(${t.x} ${t.y}) scale(${1 / zoom})` })
+
 // Page with an item stretched from bounds b to bounds n (strokes are scaled point by point).
 const resized = (page, { kind, key, b, n }) => {
   const list = `${kind}s`, sx = n.w / (b.w || 1), sy = n.h / (b.h || 1)
@@ -311,13 +314,13 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
           ))}
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
-            <foreignObject key={t.id} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
+            <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <div style={{ zoom, width: t.w, height: t.h }}><div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div></div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
-            <foreignObject key={t.id} data-move={`sticker:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('stickers', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div className="sticker"><Markdown text={t.text} /></div>
+            <foreignObject key={t.id} data-move={`sticker:${i}`} {...crisp(t, zoom)} onClick={() => erase('stickers', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <div style={{ zoom, width: t.w, height: t.h }}><div className="sticker"><Markdown text={t.text} /></div></div>
             </foreignObject>
           ))}
           {tool === 'move' && !drag && hover !== selected && byId(hover) && (() => { const b = byId(hover).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeOpacity=".4" pointerEvents="none" /> })()}
