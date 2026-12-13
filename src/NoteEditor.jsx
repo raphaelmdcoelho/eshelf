@@ -93,6 +93,8 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
   const [drag, setDrag] = useState(null) // move tool: { kind: 'link'|'stroke'|'text'|'shape', key, from: [x, y], d: [dx, dy] }
   const [liveShape, setLiveShape] = useState(null) // shape tool: { from, to } while dragging
   const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
+  const [selected, setSelected] = useState(null) // move tool: id of the clicked item
+  useEffect(() => setSelected(null), [tool])
   const shown = drag ? moved(page, drag) : page
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
@@ -118,6 +120,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
     }
     if (tool === 'move') {
       const [kind, key] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []
+      setSelected(kind ? shown[`${kind}s`][key]?.id : null)
       if (!kind) return
       e.currentTarget.setPointerCapture(e.pointerId)
       return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0] })
@@ -194,6 +197,16 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
     else if (idx != null) onChange(without(list, idx))
     setPending(null)
   }
+  useEffect(() => {
+    const onKey = (e) => {
+      const it = byId(selected)
+      if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
+      onChange(it.kind === 'link' ? { ...page, links: links.filter((l) => !dangling(links, [selected]).has(l.id)) } : without(`${it.kind}s`, it.i))
+      setSelected(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
   const erase = (kind, i) => tool === 'erase' && onChange(without(kind, i))
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
@@ -248,6 +261,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
               <div className="sticker"><Markdown text={t.text} /></div>
             </foreignObject>
           ))}
+          {tool === 'move' && byId(selected) && (() => { const b = byId(selected).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" /> })()}
           </g>
         </svg>
         {pending && (
