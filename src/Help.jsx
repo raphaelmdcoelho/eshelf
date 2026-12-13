@@ -8,7 +8,7 @@ const TOOLS = [
   ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
   ['Shape', 'Rectangles, circles and triangles, with color, stroke type and border radius.'],
   ['Text', 'Click or drag to place free text, with color and alignment.'],
-  ['Sticker', 'A card whose content is Markdown, a checklist (one item per line, tick the boxes) or plain text. Pick the type in the options bar; with the Move tool it changes the selected sticker.'],
+  ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Move tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps).'],
   ['Eraser', 'Click an item to remove it whole.'],

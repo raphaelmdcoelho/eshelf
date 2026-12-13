@@ -335,7 +335,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -404,14 +404,16 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         </svg>
         {pending && (
           <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? color : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
-            <textarea
+            {pending.list === 'stickers' && pending.type === 'checklist' ? (
+              <ChecklistEditor text={pending.text} size={14 * zoom} onCommit={commitText} onCancel={() => setPending(null)} />
+            ) : <textarea
               autoFocus
               aria-label={pending.list === 'stickers' ? tr('Sticker markdown') : tr('Text')}
               defaultValue={pending.text}
               onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : commitText(e.target.value))}
               onKeyDown={(e) => { if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
               style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom, textAlign: pending.align }}
-            />
+            />}
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
                 key={`${cx}${cy}`}
@@ -485,6 +487,34 @@ const stickerBody = (t, toggle) => t.type === 'checklist'
       <span style={/^\[x\] /i.test(l) ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{l.replace(/^\[[ x]\] /i, '')}</span>
     </label>))
   : t.type === 'text' ? <div style={{ whiteSpace: 'pre-wrap' }}>{t.text}</div> : <Markdown text={t.text} />
+// Checklist editing: one row per item, each a checkbox and its text. Stored as "[x] text" / "[ ] text" lines.
+const parseRows = (text = '') => text.split('\n').filter((l) => l.trim()).map((l) => ({ done: /^\[x\] /i.test(l), text: l.replace(/^\[[ x]\] /i, '') }))
+function ChecklistEditor({ text, size, onCommit, onCancel }) {
+  const [rows, setRows] = useState(() => parseRows(text).concat(parseRows(text).length ? [] : [{ done: false, text: '' }]))
+  const [focus, setFocus] = useState(0)
+  const refs = useRef([])
+  const cancelled = useRef(false)
+  useEffect(() => { refs.current[focus]?.focus() }, [focus, rows.length])
+  const set = (i, patch) => setRows(rows.map((r, n) => (n === i ? { ...r, ...patch } : r)))
+  const key = (e, i) => {
+    if (e.key === 'Escape') { cancelled.current = true; onCancel() }
+    else if (e.key === 'Enter') { e.preventDefault(); setRows([...rows.slice(0, i + 1), { done: false, text: '' }, ...rows.slice(i + 1)]); setFocus(i + 1) }
+    else if (e.key === 'Backspace' && !rows[i].text && rows.length > 1) { e.preventDefault(); setRows(rows.filter((_, n) => n !== i)); setFocus(Math.max(0, i - 1)) }
+  }
+  return (
+    <div
+      onBlur={(e) => { if (!cancelled.current && !e.currentTarget.contains(e.relatedTarget)) onCommit(rows.filter((r) => r.text.trim()).map((r) => `${r.done ? '[x]' : '[ ]'} ${r.text.trim()}`).join('\n')) }}
+      style={{ height: '100%', overflow: 'auto', padding: 4, boxSizing: 'border-box', fontSize: size }}
+    >
+      {rows.map((r, i) => (
+        <div key={i} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input type="checkbox" checked={r.done} onChange={() => set(i, { done: !r.done })} />
+          <input ref={(el) => (refs.current[i] = el)} aria-label={tr('Checklist item')} value={r.text} onChange={(e) => set(i, { text: e.target.value })} onKeyDown={(e) => key(e, i)} style={{ flex: 1, minWidth: 0, border: 0, outline: 0, boxShadow: 'none', background: 'transparent', color: 'inherit', font: 'inherit' }} />
+        </div>
+      ))}
+    </div>
+  )
+}
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
