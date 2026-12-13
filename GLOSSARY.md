@@ -24,14 +24,10 @@ _Avoid_: Sheet
 Free text placed at a point on a canvas, as annotation.
 _Avoid_: Label
 
-**Node**:
-A box with editable text on a canvas, which Links can attach to.
-_Avoid_: Bubble, topic
-
 **Link**:
-An undirected curved connection between two Nodes.
+An undirected curved connection between two items (stroke, Text or shape) on a canvas.
 _Avoid_: Edge, arrow, connector
 
 **Mind map**:
-Nodes joined by Links on a Sheet or Page canvas, alongside strokes and Text.
+Text, strokes and shapes joined by Links on a Sheet or Page canvas.
 _Avoid_: Diagram, graph

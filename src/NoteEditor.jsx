@@ -1,23 +1,54 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Toolbar } from '@grass-ds/react/toolbar'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 
-const newPage = () => ({ strokes: [], texts: [], nodes: [], links: [] })
-const NODE_H = 44
-const nodeW = (n) => Math.max(80, n.text.length * 12 + 32)
-// Page with the item being dragged shifted by d. Links have no position of their own, so dragging one moves both its nodes.
+const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [] })
+const SHAPES = { rectangle: 'Rectangle', triangle: 'Triangle', circle: 'Circle' }
+// Page with the item being dragged shifted by d. Links have no position of their own, so dragging one moves both its ends.
 const moved = (page, { kind, key, d: [dx, dy] }) => {
-  const ids = kind === 'link' ? [page.links[key].from, page.links[key].to] : [key]
+  const ids = kind === 'link' ? [page.links[key].from, page.links[key].to] : [page[`${kind}s`][key].id]
   const shift = ([x, y]) => [x + dx, y + dy]
+  const at = (it) => (ids.includes(it.id) ? { ...it, x: it.x + dx, y: it.y + dy } : it)
   return {
     ...page,
-    nodes: (page.nodes ?? []).map((n) => (kind !== 'stroke' && kind !== 'text' && ids.includes(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
-    strokes: kind === 'stroke' ? page.strokes.map((st, i) => (i === key ? { ...(st.pts ? st : { pts: st }), pts: (st.pts ?? st).map(shift) } : st)) : page.strokes,
-    texts: kind === 'text' ? page.texts.map((t, i) => (i === key ? { ...t, x: t.x + dx, y: t.y + dy } : t)) : page.texts,
+    strokes: page.strokes.map((st) => (ids.includes(st.id) ? { ...st, pts: st.pts.map(shift) } : st)),
+    texts: page.texts.map(at),
+    shapes: page.shapes.map(at),
   }
+}
+// Every page is read through this: gives all items an id (links refer to them), turns legacy strokes (bare point lists), legacy
+// baseline texts and legacy mind-map nodes into the current shapes. Returns the same object when nothing needed fixing.
+const norm = (page) => {
+  const old = page.nodes?.length || !page.shapes || !page.links || (page.strokes ?? []).some((st) => !st.id || Array.isArray(st)) || page.texts.some((t) => !t.id || !t.w) || page.shapes.some((sh) => !sh.id)
+  if (!old) return page
+  const texts = page.texts.map((t) => (t.w ? { ...t, id: t.id ?? uid() } : { id: t.id ?? uid(), text: t.text, x: t.x, y: t.y - 24, w: Math.max(80, t.text.length * 14), h: 32 }))
+  // a node was a box centred on x,y; it becomes a text box of the same size
+  const nodes = (page.nodes ?? []).map((n) => { const w = Math.max(80, n.text.length * 12 + 32); return { id: n.id, text: n.text, x: n.x - w / 2, y: n.y - 22, w, h: 44 } })
+  const strokes = page.strokes.map((st) => ({ ...(Array.isArray(st) ? { pts: st } : st), id: st.id ?? uid() }))
+  const { nodes: _gone, ...rest } = page
+  return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: page.links ?? [] }
+}
+// Bounding box of an item, and the point where the line from its centre towards `to` leaves that box.
+const bounds = (it, kind) => {
+  if (kind !== 'stroke') return { x: it.x, y: it.y, w: it.w, h: it.h }
+  const xs = it.pts.map((p) => p[0]), ys = it.pts.map((p) => p[1])
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
+}
+const edge = (b, [tx, ty]) => {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = tx - cx, dy = ty - cy
+  const k = Math.min(dx ? b.w / 2 / Math.abs(dx) : Infinity, dy ? b.h / 2 / Math.abs(dy) : Infinity, 1)
+  return { x: cx + dx * k, y: cy + dy * k }
+}
+// Normalised bounding box of a shape dragged from one corner to the opposite one.
+const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color) => ({ kind, color, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
+const ShapeMark = ({ s, hit }) => {
+  const p = { fill: hit ? 'transparent' : 'none', stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round' }
+  if (s.kind === 'circle') return <ellipse cx={s.x + s.w / 2} cy={s.y + s.h / 2} rx={s.w / 2} ry={s.h / 2} {...p} />
+  if (s.kind === 'triangle') return <polygon points={`${s.x + s.w / 2},${s.y} ${s.x + s.w},${s.y + s.h} ${s.x},${s.y + s.h}`} {...p} />
+  return <rect x={s.x} y={s.y} width={s.w} height={s.h} {...p} />
 }
 const uid = () => Math.random().toString(36).slice(2)
 
@@ -42,18 +73,24 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page, smooth, color, tool, zoom = 1, onChange }) {
+export function Page({ page: raw, smooth, shapeKind, color, tool, zoom = 1, onChange }) {
+  const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
   const [grab, setGrab] = useState(null) // hand drag: pointer + pan at press
-  const [editing, setEditing] = useState(null) // id of the node being typed
-  const [drag, setDrag] = useState(null) // move tool: { kind: 'node'|'link'|'stroke'|'text', key, from: [x, y], d: [dx, dy] }
-  const [linking, setLinking] = useState(null) // link tool: { from, to: [x, y] }
+  const [drag, setDrag] = useState(null) // move tool: { kind: 'link'|'stroke'|'text'|'shape', key, from: [x, y], d: [dx, dy] }
+  const [liveShape, setLiveShape] = useState(null) // shape tool: { from, to } while dragging
+  const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
   const shown = drag ? moved(page, drag) : page
-  const nodes = shown.nodes ?? []
-  const links = page.links ?? []
-  const nodeAt = ([x, y]) => nodes.findLast((n) => Math.abs(x - n.x) <= nodeW(n) / 2 && Math.abs(y - n.y) <= NODE_H / 2)
+  const links = page.links
+  // Everything a link can join: [{ id, kind, bounds }], in drawing order.
+  const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
+  const byId = (id) => items.find((it) => it.id === id)
+  const itemAt = (e) => { // the link-able item under a pointer event, top-most first
+    const els = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).filter((m) => m && m[0] !== 'link')
+    return els[0] && shown[`${els[0][0]}s`][els[0][1]]?.id
+  }
 
   const point = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -64,18 +101,22 @@ export function Page({ page, smooth, color, tool, zoom = 1, onChange }) {
       e.currentTarget.setPointerCapture(e.pointerId)
       return setGrab([e.clientX, e.clientY, ...pan])
     }
-    if (tool === 'move' || tool === 'link') {
-      const p = point(e)
-      const n = nodeAt(p)
-      if (!n && tool === 'move') {
-        const [kind, key] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []
-        if (!kind) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        return setDrag({ kind, key: Number(key), from: p, d: [0, 0] })
-      }
-      if (!n) return
+    if (tool === 'move') {
+      const [kind, key] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []
+      if (!kind) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      return tool === 'move' ? setDrag({ kind: 'node', key: n.id, from: p, d: [0, 0] }) : setLinking({ from: n.id, to: p })
+      return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0] })
+    }
+    if (tool === 'link') {
+      const from = itemAt(e)
+      if (!from) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return setLinking({ from, to: point(e) })
+    }
+    if (tool === 'shape') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      const p = point(e)
+      return setLiveShape({ from: p, to: p })
     }
     if (tool !== 'draw') return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -84,6 +125,7 @@ export function Page({ page, smooth, color, tool, zoom = 1, onChange }) {
   const move = (e) => {
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
     if (linking) return setLinking({ ...linking, to: point(e) })
+    if (liveShape) return setLiveShape({ ...liveShape, to: point(e) })
     if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
     live && setLive([...live, point(e)])
   }
@@ -94,12 +136,17 @@ export function Page({ page, smooth, color, tool, zoom = 1, onChange }) {
       setDrag(null)
     }
     if (linking) {
-      const to = nodeAt(point(e))
-      const dup = (l) => (l.from === linking.from && l.to === to?.id) || (l.to === linking.from && l.from === to?.id)
-      if (to && to.id !== linking.from && !links.some(dup)) onChange({ ...page, links: [...links, { from: linking.from, to: to.id }] })
+      const to = itemAt(e)
+      const dup = (l) => (l.from === linking.from && l.to === to) || (l.to === linking.from && l.from === to)
+      if (to && to !== linking.from && !links.some(dup)) onChange({ ...page, links: [...links, { from: linking.from, to }] })
       setLinking(null)
     }
-    if (live) onChange({ ...page, strokes: [...page.strokes, { pts: shape(live, SMOOTHNESS[smooth]), color }] })
+    if (liveShape) {
+      const sh = { id: uid(), ...box(liveShape, shapeKind, color) }
+      if (sh.w >= 8 && sh.h >= 8) onChange({ ...page, shapes: [...page.shapes, sh] }) // ignore a plain click
+      setLiveShape(null)
+    }
+    if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color }] })
     setLive(null)
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
@@ -109,85 +156,66 @@ export function Page({ page, smooth, color, tool, zoom = 1, onChange }) {
       const i = e.target.closest('[data-move^="text:"]')?.dataset.move.split(':')[1] // clicking a committed text re-opens it
       return setPending(i == null ? { x: point(e)[0], y: point(e)[1], w: 160, h: 60 } : { w: 160, h: 60, ...page.texts[i], idx: Number(i) })
     }
-    if (tool !== 'node' || editing) return
-    const p = point(e)
-    const parent = nodeAt(p)
-    const kids = parent ? links.filter((l) => l.from === parent.id || l.to === parent.id).length : 0
-    const n = parent ? { id: uid(), x: parent.x + nodeW(parent) / 2 + 100, y: parent.y + kids * 56, text: '', color } : { id: uid(), x: p[0], y: p[1], text: '', color }
-    onChange({ ...page, nodes: [...nodes, n], links: parent ? [...links, { from: parent.id, to: n.id }] : links })
-    setEditing(n.id)
   }
-  const commitNode = (id, value) => {
-    const text = value.trim()
-    setEditing(null)
-    if (text) return onChange({ ...page, nodes: nodes.map((n) => (n.id === id ? { ...n, text } : n)) })
-    eraseNode(id, true)
-  }
-  const eraseNode = (id, force) => (force || tool === 'erase') && onChange({ ...page, nodes: nodes.filter((n) => n.id !== id), links: links.filter((l) => l.from !== id && l.to !== id) })
+  // Removing an item also removes the links that end on it.
+  const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => l.from !== page[list][i].id && l.to !== page[list][i].id) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((_, n) => n !== i) })
   const curve = (a, b) => `M${a.x} ${a.y} C${(a.x + b.x) / 2} ${a.y} ${(a.x + b.x) / 2} ${b.y} ${b.x} ${b.y}`
-  const byId = (id) => nodes.find((n) => n.id === id)
-  const editNode = editing && byId(editing)
+  const linkPath = (from, to) => { // to: an item or a [x, y] pointer position
+    const bb = to.b ?? { x: to[0], y: to[1], w: 0, h: 0 }
+    const c = (b) => [b.x + b.w / 2, b.y + b.h / 2]
+    return curve(edge(from.b, c(bb)), to.b ? edge(bb, c(from.b)) : { x: to[0], y: to[1] })
+  }
   const commitText = (value) => {
-    const { idx, x, y, w, h } = pending
+    const { idx, x, y, w, h, id } = pending
+    const text = value.trim()
     const rest = page.texts.filter((_, i) => i !== idx)
-    const texts = value.trim() ? [...rest, { x, y, w, h, text: value.trim() }] : rest
-    if (idx != null || value.trim()) onChange({ ...page, texts })
+    if (text) onChange({ ...page, texts: [...rest, { id: id ?? uid(), x, y, w, h, text }] })
+    else if (idx != null) onChange(without('texts', idx))
     setPending(null)
   }
-  const erase = (kind, i) => tool === 'erase' && onChange({ ...page, [kind]: page[kind].filter((_, n) => n !== i) })
+  const erase = (kind, i) => tool === 'erase' && onChange(without(kind, i))
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
   return (
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'move' ? 'move' : tool === 'node' ? 'cell' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onClick={click}
         >
           <g transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
+          {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color)] : [])].map((sh, i) => (
+            <g key={`s${i}`} data-move={`shape:${i}`} onClick={() => erase('shapes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <ShapeMark s={sh} />
+              {/* the outline is thin, so a transparent fill makes the whole shape grabbable */}
+              {(tool === 'erase' || tool === 'move' || tool === 'link') && <ShapeMark s={sh} hit />}
+            </g>
+          ))}
           {[...shown.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
             <g key={i} data-move={`stroke:${i}`} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
               {/* wider invisible copy so thin strokes are easy to hit */}
-              {(tool === 'erase' || tool === 'move') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
+              {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
           {links.map((l, i) => byId(l.from) && byId(l.to) && (
             <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <path d={curve(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" />
-              {(tool === 'erase' || tool === 'move') && <path d={curve(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
+              <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" />
+              {(tool === 'erase' || tool === 'move') && <path d={linkPath(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
             </g>
           ))}
-          {linking && byId(linking.from) && <path d={curve(byId(linking.from), { x: linking.to[0], y: linking.to[1] })} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
-          {nodes.map((n) => (
-            <g key={n.id} onClick={() => eraseNode(n.id)} onDoubleClick={() => tool === 'move' && setEditing(n.id)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <rect x={n.x - nodeW(n) / 2} y={n.y - NODE_H / 2} width={nodeW(n)} height={NODE_H} rx="12" fill="var(--gr-color-surface-raised)" stroke={n.color ?? 'currentColor'} strokeWidth="3" />
-              {editing !== n.id && <text x={n.x} y={n.y} textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="20">{n.text}</text>}
-            </g>
-          ))}
-          {shown.texts.map((t, i) => pending?.idx === i ? null : t.w ? (
-            <foreignObject key={i} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+          {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {shown.texts.map((t, i) => pending?.idx === i ? null : (
+            <foreignObject key={t.id} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
             </foreignObject>
-          ) : (
-            <text key={i} data-move={`text:${i}`} x={t.x} y={t.y} fill="currentColor" fontSize="24" onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>{t.text}</text>
           ))}
           </g>
         </svg>
-        {editNode && (
-          <TextField
-            autoFocus
-            aria-label="Node text"
-            defaultValue={editNode.text}
-            style={{ position: 'absolute', left: editNode.x * zoom + pan[0] - 100, top: editNode.y * zoom + pan[1], transform: 'translateY(-50%)', width: 200 }}
-            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
-            onBlur={(e) => commitNode(editNode.id, e.target.value)}
-          />
-        )}
         {pending && (
           <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box' }}>
             <textarea
@@ -245,21 +273,21 @@ const ICONS = {
   move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
   draw: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
   text: 'M4 7V4h16v3M9 20h6M12 4v16',
-  node: 'M6 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
+  shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw']], [['text', 'Text']], [['node', 'Node'], ['link', 'Link']], [['erase', 'Eraser']]]
+const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text']], [['link', 'Link']], [['erase', 'Eraser']]]
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onClear }) {
-  const canColor = tool === 'draw' || tool === 'node'
+export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, onClear }) {
+  const canColor = tool === 'draw' || tool === 'shape'
   return (
     <Toolbar>
       <Toolbar.Bar aria-label="Note toolbar">
@@ -283,6 +311,13 @@ export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onCle
         <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
             <Toolbar.Button key={key} aria-pressed={smooth === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(smooth === key ? PRESSED : null) }} onClick={() => setSmooth(key)}>{label}</Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {tool === 'shape' && (
+        <Toolbar.Bar aria-label="Shape options">
+          {Object.entries(SHAPES).map(([key, label]) => (
+            <Toolbar.Button key={key} aria-pressed={shapeKind === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(shapeKind === key ? PRESSED : null) }} onClick={() => setShapeKind(key)}>{label}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
@@ -310,6 +345,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
+  const [shapeKind, setShapeKind] = useState('rectangle')
   const [color, setColor] = useState('currentColor')
 
   const item = view && items[view.i]
@@ -435,7 +471,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, color, setColor, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -481,7 +517,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} color={color} tool={tool} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} shapeKind={shapeKind} color={color} tool={tool} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
