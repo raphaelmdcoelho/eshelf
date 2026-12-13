@@ -57,6 +57,23 @@ const norm = (page) => {
   const { nodes: _gone, ...rest } = page
   return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: (page.links ?? []).map((l) => ({ ...l, id: l.id ?? uid() })), stickers: (page.stickers ?? []).map((st) => ({ ...st, id: st.id ?? uid() })) }
 }
+// Page with the parts of strokes within RUB of point p cut away; a stroke is split in two when cut in the middle.
+const RUB = 10
+const rub = (page, [px, py], links) => {
+  const gone = []
+  const strokes = page.strokes.flatMap((st) => {
+    const dense = st.pts.flatMap((a, i, ps) => { // densified so a cut is clean even on long segments
+      const b = ps[i + 1], n = b ? Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2) : 1
+      return Array.from({ length: n }, (_, k) => b ? [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n] : a)
+    })
+    const r = RUB + (st.w ?? 3) / 2, hit = ([x, y]) => Math.hypot(x - px, y - py) <= r
+    if (!dense.some(hit)) return [st]
+    const runs = dense.reduce((acc, q) => (hit(q) ? acc.push([]) : acc.at(-1).push(q), acc), [[]]).filter((run) => run.length > 1)
+    if (!runs.length) gone.push(st.id)
+    return runs.map((pts, i) => ({ ...st, id: i ? uid() : st.id, pts }))
+  })
+  return { ...page, strokes, links: page.links.filter((l) => !dangling(links, gone).has(l.id)) }
+}
 // Bounding box of an item, and the point where the line from its centre towards `to` leaves that box.
 const bounds = (it, kind) => {
   if (kind !== 'stroke') return { x: it.x, y: it.y, w: it.w, h: it.h }
@@ -119,8 +136,9 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   const [hover, setHover] = useState(null) // move tool: id of the item under the pointer
   useEffect(() => { setSelected(null); setHover(null) }, [tool])
   const [rs, setRs] = useState(null) // move tool: resizing the selected item: { kind, key, b: bounds at press, n: new bounds, c: [cx, cy] corner }
+  const [cut, setCut] = useState(null) // rubber tool: the page with the parts rubbed so far
   const [anc, setAnc] = useState(null) // move tool: dragging a link end along the border of its item: { i: link index, end: 'fa'|'ta', a: [u, v] }
-  const shown0 = rs ? resized(page, rs) : drag ? moved(page, drag) : page
+  const shown0 = cut ?? (rs ? resized(page, rs) : drag ? moved(page, drag) : page)
   const shown = anc ? { ...shown0, links: shown0.links.map((l, i) => (i === anc.i ? { ...l, [anc.end]: anc.a } : l)) } : shown0
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
@@ -174,6 +192,10 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
       const p = point(e)
       return setLiveShape({ from: p, to: p })
     }
+    if (tool === 'rub') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return setCut(rub(page, point(e), links))
+    }
     if (tool !== 'draw') return
     e.currentTarget.setPointerCapture(e.pointerId)
     setLive([point(e)])
@@ -191,6 +213,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     }
     if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
+    if (cut) return setCut(rub(cut, point(e), links))
     if (linking) return setLinking({ ...linking, to: point(e) })
     if (liveShape) return setLiveShape({ ...liveShape, to: point(e) })
     if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
@@ -198,6 +221,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   }
   const up = (e) => {
     setGrab(null)
+    if (cut) { onChange(cut); setCut(null) }
     if (rs) { onChange(shown); setRs(null) }
     if (anc) { onChange(shown); setAnc(null) }
     if (drag) {
@@ -275,7 +299,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'move' ? 'move' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -398,6 +422,7 @@ const ICONS = {
   text: 'M4 7V4h16v3M9 20h6M12 4v16',
   arrow: 'M5 12h14M13 6l6 6-6 6',
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+  rub: 'M7 21h10M19 8l-8.5 8.5a2 2 0 0 1-2.8 0l-3.2-3.2a2 2 0 0 1 0-2.8L13 2l6 6z',
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   weight: 'M3 5h18M3 11h18M3 18h18',
@@ -409,7 +434,7 @@ const ICONS = {
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser']]]
+const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
