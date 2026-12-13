@@ -84,7 +84,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
+export function Page({ page: raw, onTool, smooth, weight, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
@@ -167,7 +167,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
       if (sh.w >= 8 && sh.h >= 8) onChange({ ...page, shapes: [...page.shapes, sh] }) // ignore a plain click
       setLiveShape(null)
     }
-    if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color }] })
+    if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color, w: weight }] })
     setLive(null)
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
@@ -194,7 +194,10 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
     const text = value.trim()
     const { list } = pending
     const rest = page[list].filter((_, i) => i !== idx)
-    if (text || list === 'stickers') onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text }] })
+    if (text || list === 'stickers') {
+      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color }) }] })
+      if (idx == null) onTool('move') // a newly created element hands over to the move tool
+    }
     else if (idx != null) onChange(without(list, idx))
     setPending(null)
   }
@@ -237,9 +240,9 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <ShapeMark s={sh} hit />}
             </g>
           ))}
-          {[...shown.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
+          {[...shown.strokes, ...(live ? [{ pts: live, color, w: weight }] : [])].map((s, i) => (
             <g key={i} data-move={`stroke:${i}`} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth={s.w ?? 3} strokeLinecap="round" strokeLinejoin="round" />
               {/* wider invisible copy so thin strokes are easy to hit */}
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
@@ -254,7 +257,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
+              <div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
@@ -266,7 +269,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
           </g>
         </svg>
         {pending && (
-          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
+          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? color : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
             <textarea
               autoFocus
               aria-label={pending.list === 'stickers' ? 'Sticker markdown' : 'Text'}
@@ -326,6 +329,7 @@ const ICONS = {
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+  weight: 'M3 5h18M3 11h18M3 18h18',
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
   sticker: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
   grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
@@ -334,12 +338,13 @@ const ICONS = {
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser']]]
+const WEIGHTS = [1, 2, 3, 5, 8]
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear }) {
-  const canColor = tool === 'draw' || tool === 'shape'
+export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear }) {
+  const canColor = tool === 'draw' || tool === 'shape' || tool === 'text'
   return (
     <Toolbar>
       <Toolbar.Bar aria-label="Note toolbar">
@@ -361,9 +366,19 @@ export function Tools({ tool, setTool, smooth, setSmooth, shapeKind, setShapeKin
             <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
           </Toolbar.Button>
         )}
+        {tool === 'draw' && <Toolbar.Button panel="weight" aria-label="Stroke weight" title="Stroke weight"><Icon name="weight" /></Toolbar.Button>}
         {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>}
         {tool === 'link' && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads"><Icon name="arrow" /></Toolbar.Button>}
       </Toolbar.Bar>
+      {tool === 'draw' && (
+        <Toolbar.Bar panel="weight" aria-label="Stroke weight options">
+          {WEIGHTS.map((w) => (
+            <Toolbar.Button key={w} aria-label={`${w}px`} title={`${w}px`} aria-pressed={weight === w} style={weight === w ? PRESSED : undefined} onClick={() => setWeight(w)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth={w} strokeLinecap="round" /></svg>
+            </Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
       {tool === 'draw' && (
         <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
@@ -409,6 +424,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
+  const [weight, setWeight] = useState(3)
   const [grid, setGrid] = useState(false)
   const [shapeKind, setShapeKind] = useState('rectangle')
   const [arrowKind, setArrowKind] = useState('none')
@@ -537,7 +553,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ tool, setTool, smooth, setSmooth, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -583,7 +599,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} onTool={setTool} smooth={smooth} weight={weight} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
