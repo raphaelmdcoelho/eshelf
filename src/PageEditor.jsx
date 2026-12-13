@@ -56,17 +56,8 @@ export default function PageEditor({ initial, onBack }) {
 
   return (
     <div className="over" style={{ paddingBottom: 72 }}>
-      <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
-        <Breadcrumb.List>
-          <Breadcrumb.Item>
-            <Breadcrumb.Link as="button" type="button" onClick={onBack}>Unbinded</Breadcrumb.Link>
-          </Breadcrumb.Item>
-          <Breadcrumb.Item>
-            <Breadcrumb.Link aria-current="page">{title || 'Page'}</Breadcrumb.Link>
-          </Breadcrumb.Item>
-        </Breadcrumb.List>
-      </Breadcrumb>
-      <label style={{ display: 'flex', flexDirection: 'column', marginBottom: 16, textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
+            <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100vw', marginInline: 'calc(50% - 50vw)', paddingInline: 16, boxSizing: 'border-box' }}>
+      <label style={{ display: 'flex', flexDirection: 'column', flex: '0 0 220px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
         Page Name
         <input
           value={title}
@@ -79,9 +70,24 @@ export default function PageEditor({ initial, onBack }) {
           style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid transparent', width: '100%' }}
         />
       </label>
-      <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [], nodes: [], links: [] }) }}>
-        <Button onClick={openDialog}>Add to note</Button>
-      </Tools>
+      <Breadcrumb aria-label="Breadcrumb" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}>
+        <Breadcrumb.List>
+          <Breadcrumb.Item>
+            <Breadcrumb.Link as="button" type="button" onClick={onBack}>Unbinded</Breadcrumb.Link>
+          </Breadcrumb.Item>
+          <Breadcrumb.Item>
+            <Breadcrumb.Link aria-current="page">{title || 'Page'}</Breadcrumb.Link>
+          </Breadcrumb.Item>
+        </Breadcrumb.List>
+      </Breadcrumb>
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 16 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [], nodes: [], links: [] }) }} />
+        </div>
+        {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
+        <Button onClick={openDialog} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>Add to note</Button>
+      </div>
       <Page smooth={smooth} color={color} tool={tool} zoom={zoom} page={content} onChange={setContent} />
       <ZoomBar zoom={zoom} setZoom={setZoom} />
       {notes && (

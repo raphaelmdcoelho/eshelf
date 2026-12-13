@@ -257,8 +257,8 @@ const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw']], [['tex
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
-// Drawing controls shared by the note and unbound-page editors: toolbar (children go at its right end), with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onClear, children }) {
+// Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
+export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onClear }) {
   const canColor = tool === 'draw' || tool === 'node'
   return (
     <Toolbar>
@@ -278,7 +278,6 @@ export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onCle
           <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
         </Toolbar.Button>
         <Toolbar.Button panel="smooth" disabled={tool !== 'draw'} aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>
-        {children}
       </Toolbar.Bar>
       {tool === 'draw' && (
         <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
@@ -391,9 +390,8 @@ export default function NoteEditor({ initial, binderId, onBack }) {
     </button>
   )
 
-  return (
-    <div className={item ? 'over' : undefined} style={{ paddingBottom: 72 }}>
-      <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
+  const crumbs = (
+    <Breadcrumb aria-label="Breadcrumb" style={item ? { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' } : { marginBottom: 16 }}>
         <Breadcrumb.List>
           <Breadcrumb.Item>
             <Breadcrumb.Link as="button" type="button" onClick={onBack}>Notes</Breadcrumb.Link>
@@ -412,8 +410,14 @@ export default function NoteEditor({ initial, binderId, onBack }) {
           )}
         </Breadcrumb.List>
       </Breadcrumb>
+  )
+
+  return (
+    <div className={item ? 'over' : undefined} style={{ paddingBottom: 72 }}>
+      {!item && crumbs}
       {item && (
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, marginBottom: 16, textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
+        <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100vw', marginInline: 'calc(50% - 50vw)', paddingInline: 16, boxSizing: 'border-box' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 0, flex: '0 0 220px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
           Item Name
           {/* Uncontrolled so a blank value can be rejected on blur; key resets it to the saved title. */}
           <input
@@ -428,15 +432,21 @@ export default function NoteEditor({ initial, binderId, onBack }) {
             onBlurCapture={(e) => (e.target.style.borderBottomColor = 'transparent')}
           />
         </label>
+        {crumbs}
+        </div>
       )}
-      {item ? (
-        <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setPage(newPage()) }} />
-      ) : (
-        <Toolbar>
-          <Toolbar.Bar aria-label="Note toolbar">
-            <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
-          </Toolbar.Bar>
-        </Toolbar>
+      {item && <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setPage(newPage()) }} />}
+      {!item && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Toolbar>
+              {/* no tools here, so the bar is only given the height it has on the editor pages */}
+              <Toolbar.Bar aria-label="Note toolbar" style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
+            </Toolbar>
+          </div>
+          {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
+          <Button onClick={() => setAdding(true)} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>Add item</Button>
+        </div>
       )}
       {adding && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
