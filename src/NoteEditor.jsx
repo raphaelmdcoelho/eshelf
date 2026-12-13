@@ -30,6 +30,11 @@ const moved = (page, { kind, key, d: [dx, dy] }) => {
     stickers: page.stickers.map(at),
   }
 }
+// Page with an item stretched from bounds b to bounds n (strokes are scaled point by point).
+const resized = (page, { kind, key, b, n }) => {
+  const list = `${kind}s`, sx = n.w / (b.w || 1), sy = n.h / (b.h || 1)
+  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : { ...it, ...n }) }
+}
 // Every page is read through this: gives all items an id (links refer to them), turns legacy strokes (bare point lists), legacy
 // baseline texts and legacy mind-map nodes into the current shapes. Returns the same object when nothing needed fixing.
 const norm = (page) => {
@@ -101,8 +106,10 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   const [liveShape, setLiveShape] = useState(null) // shape tool: { from, to } while dragging
   const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
   const [selected, setSelected] = useState(null) // move tool: id of the clicked item
-  useEffect(() => setSelected(null), [tool])
-  const shown = drag ? moved(page, drag) : page
+  const [hover, setHover] = useState(null) // move tool: id of the item under the pointer
+  useEffect(() => { setSelected(null); setHover(null) }, [tool])
+  const [rs, setRs] = useState(null) // move tool: resizing the selected item: { kind, key, b: bounds at press, n: new bounds, c: [cx, cy] corner }
+  const shown = rs ? resized(page, rs) : drag ? moved(page, drag) : page
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
   const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
@@ -127,6 +134,12 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
       return setGrab([e.clientX, e.clientY, ...pan])
     }
     if (tool === 'move') {
+      const c = e.target.dataset?.corner
+      if (c) { // a resize handle of the selected item
+        const it = byId(selected)
+        e.currentTarget.setPointerCapture(e.pointerId)
+        return setRs({ kind: it.kind, key: it.i, b: it.b, n: it.b, c: c.split(',').map(Number) })
+      }
       const [kind, key] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []
       setSelected(kind ? shown[`${kind}s`][key]?.id : null)
       if (!kind) return
@@ -149,6 +162,13 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     setLive([point(e)])
   }
   const move = (e) => {
+    if (rs) {
+      const { b, c: [cx, cy] } = rs, [px, py] = point(e)
+      const fx = b.x + (1 - cx) * b.w, fy = b.y + (1 - cy) * b.h // the corner opposite the handle stays put
+      const w = Math.max(8, cx ? px - fx : fx - px), h = Math.max(8, cy ? py - fy : fy - py) // no flipping past the fixed corner
+      return setRs({ ...rs, n: { x: cx ? fx : fx - w, y: cy ? fy : fy - h, w, h } })
+    }
+    if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
     if (linking) return setLinking({ ...linking, to: point(e) })
     if (liveShape) return setLiveShape({ ...liveShape, to: point(e) })
@@ -157,6 +177,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   }
   const up = (e) => {
     setGrab(null)
+    if (rs) { onChange(shown); setRs(null) }
     if (drag) {
       if (drag.d[0] || drag.d[1]) onChange(shown)
       setDrag(null)
@@ -235,6 +256,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
+          onPointerLeave={() => setHover(null)}
           onClick={click}
         >
           {grid && (
@@ -278,7 +300,18 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
               <div className="sticker"><Markdown text={t.text} /></div>
             </foreignObject>
           ))}
-          {tool === 'move' && byId(selected) && (() => { const b = byId(selected).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" /> })()}
+          {tool === 'move' && !drag && hover !== selected && byId(hover) && (() => { const b = byId(hover).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeOpacity=".4" pointerEvents="none" /> })()}
+          {tool === 'move' && byId(selected) && (() => {
+            const { b, kind } = byId(selected), hs = 9 / zoom
+            return (
+              <>
+                <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" />
+                {kind !== 'link' && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
+                  <rect key={`${cx}${cy}`} data-corner={`${cx},${cy}`} x={b.x - 4 + cx * (b.w + 8) - hs / 2} y={b.y - 4 + cy * (b.h + 8) - hs / 2} width={hs} height={hs} fill="var(--gr-color-surface-sunken)" stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: cx === cy ? 'nwse-resize' : 'nesw-resize' }} />
+                ))}
+              </>
+            )
+          })()}
           </g>
         </svg>
         {pending && (
