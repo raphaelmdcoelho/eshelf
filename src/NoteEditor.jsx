@@ -247,10 +247,32 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
   const click = (e) => {
+    if (tool === 'image') { // pick a file, upload it, drop it where the canvas was clicked
+      const [x, y] = point(e), input = document.createElement('input')
+      input.type = 'file'
+      input.accept = 'image/png,image/jpeg,image/webp,image/gif'
+      input.onchange = async () => {
+        const file = input.files[0]
+        try {
+          const res = await fetch('/api/images', { method: 'POST', headers: { 'Content-Type': file.type }, body: file })
+          if (!res.ok) throw new Error()
+          const { src } = await res.json()
+          const im = new Image()
+          im.onload = () => { // shortcut: onChange uses the page as it was at the click, so edits made during the upload are lost
+            const k = Math.min(1, 300 / im.width)
+            onChange({ ...page, stickers: [...page.stickers, { id: uid(), x, y, w: Math.round(im.width * k), h: Math.round(im.height * k), src }] })
+            onTool('move')
+          }
+          im.src = src
+        } catch { window.alert(tr('Could not upload the image.')) }
+      }
+      return input.click()
+    }
     if (tool === 'text' || tool === 'sticker') {
       if (pending) return
       const list = `${tool}s`
-      const i = e.target.closest(`[data-move^="${tool}:"]`)?.dataset.move.split(':')[1] // clicking a committed one re-opens it
+      let i = e.target.closest(`[data-move^="${tool}:"]`)?.dataset.move.split(':')[1] // clicking a committed one re-opens it
+      if (page[list][i]?.src) i = undefined // an image has no markdown to edit
       const size = tool === 'text' ? { w: 160, h: 60 } : { w: 200, h: 140 }
       return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size } : { list, ...size, ...page[list][i], idx: Number(i) })
     }
@@ -260,7 +282,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     if (tool !== 'move' || pending) return
     // elementsFromPoint, not e.target: the pointer capture from the move tool retargets the click to the svg
     const [kind, i] = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).find(Boolean) ?? []
-    if (kind === 'text' || kind === 'sticker') setPending({ list: `${kind}s`, ...page[`${kind}s`][i], idx: Number(i) })
+    if ((kind === 'text' || kind === 'sticker') && !page[`${kind}s`][i].src) setPending({ list: `${kind}s`, ...page[`${kind}s`][i], idx: Number(i) })
   }
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
@@ -308,7 +330,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -354,7 +376,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`sticker:${i}`} {...crisp(t, zoom)} onClick={() => erase('stickers', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h }}><div className="sticker"><Markdown text={t.text} /></div></div>
+              <div style={{ zoom, width: t.w, height: t.h }}>{t.src ? <img src={t.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} /> : <div className="sticker"><Markdown text={t.text} /></div>}</div>
             </foreignObject>
           ))}
           {tool === 'move' && !drag && hover !== selected && byId(hover) && (() => { const b = byId(hover).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeOpacity=".4" pointerEvents="none" /> })()}
@@ -439,6 +461,7 @@ const ICONS = {
   weight: 'M3 5h18M3 11h18M3 18h18',
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
   sticker: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
+  image: 'M3 3h18v18H3zM3 16l5-5 5 5 3-3 5 5M9 8m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
   grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
   radius: 'M4 20V10a6 6 0 0 1 6-6h10',
   align: 'M3 5h18M3 10h18M3 15h18M3 20h18',
@@ -446,7 +469,7 @@ const ICONS = {
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
+const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
 const ALIGNS = { left: 'Left', center: 'Center', right: 'Right', justify: 'Justify' }

@@ -1,5 +1,6 @@
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 
@@ -7,6 +8,11 @@ const PORT = process.env.PORT ?? 3001
 const DB_FILE = process.env.DB_FILE ?? 'data/eshelf.db'
 
 mkdirSync(dirname(DB_FILE), { recursive: true })
+// Uploaded images live next to the DB (same volume, same backup), named by content hash.
+const IMG_DIR = join(dirname(DB_FILE), 'images')
+mkdirSync(IMG_DIR, { recursive: true })
+const IMG_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' }
+const IMG_MAX = 10e6
 const db = new DatabaseSync(DB_FILE)
 db.exec(`CREATE TABLE IF NOT EXISTS notes (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,6 +100,31 @@ const send = (res, status, data) => {
 createServer((req, res) => {
   // Drop connections that stay open too long instead of leaving them stuck.
   req.setTimeout(10_000, () => req.destroy())
+
+  if (req.method === 'POST' && req.url === '/api/images') {
+    const ext = IMG_TYPES[req.headers['content-type']]
+    if (!ext) return send(res, 415, { error: 'Unsupported image type' })
+    const chunks = []
+    let size = 0
+    req.on('data', (c) => {
+      size += c.length
+      if (size > IMG_MAX) { send(res, 413, { error: 'Image too large' }); req.destroy() } else chunks.push(c)
+    })
+    return req.on('end', () => {
+      if (size > IMG_MAX || !size) return
+      const body = Buffer.concat(chunks)
+      const name = `${createHash('sha1').update(body).digest('hex')}.${ext}`
+      writeFileSync(join(IMG_DIR, name), body)
+      send(res, 201, { src: `/api/images/${name}` })
+    })
+  }
+  const img = req.method === 'GET' && req.url.match(/^\/api\/images\/([a-f0-9]{40}\.(png|jpg|webp|gif))$/)
+  if (img) {
+    const file = join(IMG_DIR, img[1])
+    if (!existsSync(file)) return send(res, 404, { error: 'Not found' })
+    res.writeHead(200, { 'Content-Type': Object.keys(IMG_TYPES).find((k) => IMG_TYPES[k] === img[2]), 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' })
+    return res.end(readFileSync(file))
+  }
 
   if (req.method === 'GET' && req.url === '/api/binders') return send(res, 200, listBinders.all())
   if (req.method === 'POST' && req.url === '/api/binders') {

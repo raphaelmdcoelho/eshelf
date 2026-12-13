@@ -9,6 +9,7 @@ const TOOLS = [
   ['Shape', 'Rectangles, circles and triangles, with color, weight and border radius.'],
   ['Text', 'Click or drag to place free text, with color and alignment.'],
   ['Sticker', 'A card whose content is Markdown.'],
+  ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps).'],
   ['Eraser', 'Click an item to remove it whole.'],
   ['Rubber', 'Rub over a stroke to erase only the parts under the cursor.'],
@@ -46,7 +47,7 @@ export default function Help() {
       <S title="Types of tools">
         <ul>
           <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Move')}</li>
-          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Link')}</li>
+          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
           <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
           <li><b>{t('Canvas options:')}</b> {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
           <li><b>{t('Item options')}</b> {t('(color, weight, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>
