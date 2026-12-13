@@ -114,7 +114,8 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
     return [Math.round((e.clientX - r.left - pan[0]) / zoom), Math.round((e.clientY - r.top - pan[1]) / zoom)]
   }
   const down = (e) => {
-    if (tool === 'hand') {
+    if (tool === 'hand' || e.button === 1) { // the middle button pans temporarily, whatever the tool
+      e.preventDefault() // no browser autoscroll
       e.currentTarget.setPointerCapture(e.pointerId)
       return setGrab([e.clientX, e.clientY, ...pan])
     }
@@ -214,7 +215,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'move' ? 'move' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
