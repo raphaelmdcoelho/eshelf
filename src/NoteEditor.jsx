@@ -4,7 +4,21 @@ import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 
-const newPage = () => ({ strokes: [], texts: [] })
+const newPage = () => ({ strokes: [], texts: [], nodes: [], links: [] })
+const NODE_H = 44
+const nodeW = (n) => Math.max(80, n.text.length * 12 + 32)
+// Page with the item being dragged shifted by d. Links have no position of their own, so dragging one moves both its nodes.
+const moved = (page, { kind, key, d: [dx, dy] }) => {
+  const ids = kind === 'link' ? [page.links[key].from, page.links[key].to] : [key]
+  const shift = ([x, y]) => [x + dx, y + dy]
+  return {
+    ...page,
+    nodes: (page.nodes ?? []).map((n) => (kind !== 'stroke' && kind !== 'text' && ids.includes(n.id) ? { ...n, x: n.x + dx, y: n.y + dy } : n)),
+    strokes: kind === 'stroke' ? page.strokes.map((st, i) => (i === key ? { ...(st.pts ? st : { pts: st }), pts: (st.pts ?? st).map(shift) } : st)) : page.strokes,
+    texts: kind === 'text' ? page.texts.map((t, i) => (i === key ? { ...t, x: t.x + dx, y: t.y + dy } : t)) : page.texts,
+  }
+}
+const uid = () => Math.random().toString(36).slice(2)
 
 // Smoothness levels: every point is kept; each pass is a Taubin smooth (shrink step, then an equal-and-opposite inflate step)
 // that averages neighbours without shrinking the path. Endpoints stay fixed.
@@ -32,6 +46,13 @@ export function Page({ page, smooth, color, tool, onChange }) {
   const [pending, setPending] = useState(null) // text being typed
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
   const [grab, setGrab] = useState(null) // hand drag: pointer + pan at press
+  const [editing, setEditing] = useState(null) // id of the node being typed
+  const [drag, setDrag] = useState(null) // move tool: { kind: 'node'|'link'|'stroke'|'text', key, from: [x, y], d: [dx, dy] }
+  const [linking, setLinking] = useState(null) // link tool: { from, to: [x, y] }
+  const shown = drag ? moved(page, drag) : page
+  const nodes = shown.nodes ?? []
+  const links = page.links ?? []
+  const nodeAt = ([x, y]) => nodes.findLast((n) => Math.abs(x - n.x) <= nodeW(n) / 2 && Math.abs(y - n.y) <= NODE_H / 2)
 
   const point = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -42,21 +63,66 @@ export function Page({ page, smooth, color, tool, onChange }) {
       e.currentTarget.setPointerCapture(e.pointerId)
       return setGrab([e.clientX, e.clientY, ...pan])
     }
+    if (tool === 'move' || tool === 'link') {
+      const p = point(e)
+      const n = nodeAt(p)
+      if (!n && tool === 'move') {
+        const [kind, key] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []
+        if (!kind) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        return setDrag({ kind, key: Number(key), from: p, d: [0, 0] })
+      }
+      if (!n) return
+      e.currentTarget.setPointerCapture(e.pointerId)
+      return tool === 'move' ? setDrag({ kind: 'node', key: n.id, from: p, d: [0, 0] }) : setLinking({ from: n.id, to: p })
+    }
     if (tool !== 'draw') return
     e.currentTarget.setPointerCapture(e.pointerId)
     setLive([point(e)])
   }
   const move = (e) => {
+    if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
+    if (linking) return setLinking({ ...linking, to: point(e) })
     if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
     live && setLive([...live, point(e)])
   }
-  const up = () => {
+  const up = (e) => {
     setGrab(null)
+    if (drag) {
+      if (drag.d[0] || drag.d[1]) onChange(shown)
+      setDrag(null)
+    }
+    if (linking) {
+      const to = nodeAt(point(e))
+      const dup = (l) => (l.from === linking.from && l.to === to?.id) || (l.to === linking.from && l.from === to?.id)
+      if (to && to.id !== linking.from && !links.some(dup)) onChange({ ...page, links: [...links, { from: linking.from, to: to.id }] })
+      setLinking(null)
+    }
     if (live) onChange({ ...page, strokes: [...page.strokes, { pts: shape(live, SMOOTHNESS[smooth]), color }] })
     setLive(null)
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
-  const click = (e) => tool === 'text' && !pending && setPending(point(e))
+  const click = (e) => {
+    if (tool === 'text') return !pending && setPending(point(e))
+    if (tool !== 'node' || editing) return
+    const p = point(e)
+    const parent = nodeAt(p)
+    const kids = parent ? links.filter((l) => l.from === parent.id || l.to === parent.id).length : 0
+    const n = parent ? { id: uid(), x: parent.x + nodeW(parent) / 2 + 100, y: parent.y + kids * 56, text: '', color } : { id: uid(), x: p[0], y: p[1], text: '', color }
+    onChange({ ...page, nodes: [...nodes, n], links: parent ? [...links, { from: parent.id, to: n.id }] : links })
+    setEditing(n.id)
+  }
+  const commitNode = (id, value) => {
+    const text = value.trim()
+    setEditing(null)
+    if (text) return onChange({ ...page, nodes: nodes.map((n) => (n.id === id ? { ...n, text } : n)) })
+    eraseNode(id, true)
+  }
+  const eraseNode = (id, force) => (force || tool === 'erase') && onChange({ ...page, nodes: nodes.filter((n) => n.id !== id), links: links.filter((l) => l.from !== id && l.to !== id) })
+  const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((_, n) => n !== i) })
+  const curve = (a, b) => `M${a.x} ${a.y} C${(a.x + b.x) / 2} ${a.y} ${(a.x + b.x) / 2} ${b.y} ${b.x} ${b.y}`
+  const byId = (id) => nodes.find((n) => n.id === id)
+  const editNode = editing && byId(editing)
   const commitText = (value) => {
     if (value.trim()) onChange({ ...page, texts: [...page.texts, { x: pending[0], y: pending[1], text: value.trim() }] })
     setPending(null)
@@ -68,25 +134,48 @@ export function Page({ page, smooth, color, tool, onChange }) {
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : tool === 'erase' ? 'default' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', cursor: tool === 'hand' ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'move' ? 'move' : tool === 'node' ? 'cell' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onClick={click}
         >
           <g transform={`translate(${pan[0]} ${pan[1]})`}>
-          {[...page.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
-            <g key={i} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+          {[...shown.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
+            <g key={i} data-move={`stroke:${i}`} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
               {/* wider invisible copy so thin strokes are easy to hit */}
-              {tool === 'erase' && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
+              {(tool === 'erase' || tool === 'move') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
-          {page.texts.map((t, i) => (
-            <text key={i} x={t.x} y={t.y} fill="currentColor" fontSize="24" onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>{t.text}</text>
+          {links.map((l, i) => byId(l.from) && byId(l.to) && (
+            <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <path d={curve(byId(l.from), byId(l.to))} fill="none" stroke="currentColor" strokeWidth="2" />
+              {(tool === 'erase' || tool === 'move') && <path d={curve(byId(l.from), byId(l.to))} fill="none" stroke="transparent" strokeWidth="16" />}
+            </g>
+          ))}
+          {linking && byId(linking.from) && <path d={curve(byId(linking.from), { x: linking.to[0], y: linking.to[1] })} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {nodes.map((n) => (
+            <g key={n.id} onClick={() => eraseNode(n.id)} onDoubleClick={() => tool === 'move' && setEditing(n.id)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <rect x={n.x - nodeW(n) / 2} y={n.y - NODE_H / 2} width={nodeW(n)} height={NODE_H} rx="12" fill="var(--gr-color-surface-raised)" stroke={n.color ?? 'currentColor'} strokeWidth="3" />
+              {editing !== n.id && <text x={n.x} y={n.y} textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="20">{n.text}</text>}
+            </g>
+          ))}
+          {shown.texts.map((t, i) => (
+            <text key={i} data-move={`text:${i}`} x={t.x} y={t.y} fill="currentColor" fontSize="24" onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>{t.text}</text>
           ))}
           </g>
         </svg>
+        {editNode && (
+          <TextField
+            autoFocus
+            aria-label="Node text"
+            defaultValue={editNode.text}
+            style={{ position: 'absolute', left: editNode.x + pan[0] - 100, top: editNode.y + pan[1], transform: 'translateY(-50%)', width: 200 }}
+            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+            onBlur={(e) => commitNode(editNode.id, e.target.value)}
+          />
+        )}
         {pending && (
           <TextField
             autoFocus
@@ -111,11 +200,18 @@ export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onCle
     <>
       <div role="toolbar" aria-label="Note toolbar" style={TOOLBAR}>
             <Button variant={tool === 'hand' ? 'primary' : 'secondary'} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>Hand</Button>
+            <Button variant={tool === 'move' ? 'primary' : 'secondary'} aria-pressed={tool === 'move'} onClick={() => setTool('move')}>Move</Button>
+            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
             <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
+            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
             <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
+            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
+            <Button variant={tool === 'node' ? 'primary' : 'secondary'} aria-pressed={tool === 'node'} onClick={() => setTool('node')}>Node</Button>
+            <Button variant={tool === 'link' ? 'primary' : 'secondary'} aria-pressed={tool === 'link'} onClick={() => setTool('link')}>Link</Button>
+            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
             <Button variant={tool === 'erase' ? 'primary' : 'secondary'} aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>Eraser</Button>
             <Button variant="secondary" onClick={onClear}>Clear</Button>
-          <Button disabled={tool !== 'draw'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
+          <Button disabled={tool !== 'draw' && tool !== 'node'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={color} stroke="currentColor" strokeWidth="2" /></svg>
           </Button>
           <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)}>
@@ -131,7 +227,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onCle
         </div>
       )}
 
-      {showColor && tool === 'draw' && (
+      {showColor && (tool === 'draw' || tool === 'node') && (
         <div role="group" aria-label="Stroke color options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
           {Object.entries(COLORS).map(([c, label]) => (
             <Button key={c} variant={color === c ? 'primary' : 'secondary'} aria-pressed={color === c} aria-label={label} title={label} onClick={() => setColor(c)}>

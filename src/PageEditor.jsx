@@ -76,7 +76,7 @@ export default function PageEditor({ initial, onBack }) {
           style={{ margin: 0, padding: 0, font: 'inherit', lineHeight: 1.1, fontSize: '1.5em', fontWeight: 700, color: 'inherit', background: 'transparent', border: 0, borderBottom: '2px solid currentColor', width: '100%' }}
         />
       </label>
-      <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [] }) }}>
+      <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [], nodes: [], links: [] }) }}>
         <Button onClick={openDialog}>Add to note</Button>
       </Tools>
       <Page smooth={smooth} color={color} tool={tool} page={content} onChange={setContent} />
