@@ -254,6 +254,13 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
       return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size } : { list, ...size, ...page[list][i], idx: Number(i) })
     }
   }
+  // Move tool: double-clicking a text or sticker re-opens it for editing.
+  const edit = (e) => {
+    if (tool !== 'move' || pending) return
+    // elementsFromPoint, not e.target: the pointer capture from the move tool retargets the click to the svg
+    const [kind, i] = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).find(Boolean) ?? []
+    if (kind === 'text' || kind === 'sticker') setPending({ list: `${kind}s`, ...page[`${kind}s`][i], idx: Number(i) })
+  }
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
@@ -306,6 +313,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shap
           onPointerUp={up}
           onPointerLeave={() => setHover(null)}
           onClick={click}
+          onDoubleClick={edit}
         >
           {grid && (
             <>
