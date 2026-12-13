@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
-import { Page, Tools } from './NoteEditor.jsx'
+import { Page, Tools, ZoomBar } from './NoteEditor.jsx'
 
 const T = () => AbortSignal.timeout(8000)
 const J = { 'Content-Type': 'application/json' }
@@ -11,6 +11,7 @@ const ok = (res) => (res.ok ? res : Promise.reject(new Error(res.status)))
 export default function PageEditor({ initial, onBack }) {
   const [title, setTitle] = useState(initial.title)
   const [content, setContent] = useState(initial.content)
+  const [zoom, setZoom] = useState(1)
   const [tool, setTool] = useState('draw')
   const [smooth, setSmooth] = useState('smooth')
   const [color, setColor] = useState('currentColor')
@@ -79,7 +80,8 @@ export default function PageEditor({ initial, onBack }) {
       <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setContent({ strokes: [], texts: [], nodes: [], links: [] }) }}>
         <Button onClick={openDialog}>Add to note</Button>
       </Tools>
-      <Page smooth={smooth} color={color} tool={tool} page={content} onChange={setContent} />
+      <Page smooth={smooth} color={color} tool={tool} zoom={zoom} page={content} onChange={setContent} />
+      <ZoomBar zoom={zoom} setZoom={setZoom} />
       {notes && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="add-to-note" onClose={() => setNotes(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={addToNote} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

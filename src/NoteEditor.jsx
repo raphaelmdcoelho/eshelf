@@ -42,7 +42,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page, smooth, color, tool, onChange }) {
+export function Page({ page, smooth, color, tool, zoom = 1, onChange }) {
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
@@ -57,7 +57,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
 
   const point = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
-    return [Math.round(e.clientX - r.left - pan[0]), Math.round(e.clientY - r.top - pan[1])]
+    return [Math.round((e.clientX - r.left - pan[0]) / zoom), Math.round((e.clientY - r.top - pan[1]) / zoom)]
   }
   const down = (e) => {
     if (tool === 'hand') {
@@ -104,7 +104,11 @@ export function Page({ page, smooth, color, tool, onChange }) {
   }
   // Placed on click, not pointerdown: the press would otherwise steal focus from the new input and close it.
   const click = (e) => {
-    if (tool === 'text') return !pending && setPending({ x: point(e)[0], y: point(e)[1], w: 160, h: 60 })
+    if (tool === 'text') {
+      if (pending) return
+      const i = e.target.closest('[data-move^="text:"]')?.dataset.move.split(':')[1] // clicking a committed text re-opens it
+      return setPending(i == null ? { x: point(e)[0], y: point(e)[1], w: 160, h: 60 } : { w: 160, h: 60, ...page.texts[i], idx: Number(i) })
+    }
     if (tool !== 'node' || editing) return
     const p = point(e)
     const parent = nodeAt(p)
@@ -125,7 +129,10 @@ export function Page({ page, smooth, color, tool, onChange }) {
   const byId = (id) => nodes.find((n) => n.id === id)
   const editNode = editing && byId(editing)
   const commitText = (value) => {
-    if (value.trim()) onChange({ ...page, texts: [...page.texts, { x: pending.x, y: pending.y, w: pending.w, h: pending.h, text: value.trim() }] })
+    const { idx, x, y, w, h } = pending
+    const rest = page.texts.filter((_, i) => i !== idx)
+    const texts = value.trim() ? [...rest, { x, y, w, h, text: value.trim() }] : rest
+    if (idx != null || value.trim()) onChange({ ...page, texts })
     setPending(null)
   }
   const erase = (kind, i) => tool === 'erase' && onChange({ ...page, [kind]: page[kind].filter((_, n) => n !== i) })
@@ -141,7 +148,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
           onPointerUp={up}
           onClick={click}
         >
-          <g transform={`translate(${pan[0]} ${pan[1]})`}>
+          <g transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
           {[...shown.strokes, ...(live ? [{ pts: live, color }] : [])].map((s, i) => (
             <g key={i} data-move={`stroke:${i}`} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
@@ -162,7 +169,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
               {editing !== n.id && <text x={n.x} y={n.y} textAnchor="middle" dominantBaseline="central" fill="currentColor" fontSize="20">{n.text}</text>}
             </g>
           ))}
-          {shown.texts.map((t, i) => t.w ? (
+          {shown.texts.map((t, i) => pending?.idx === i ? null : t.w ? (
             <foreignObject key={i} data-move={`text:${i}`} x={t.x} y={t.y} width={t.w} height={t.h} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%' }}>{t.text}</div>
             </foreignObject>
@@ -176,18 +183,19 @@ export function Page({ page, smooth, color, tool, onChange }) {
             autoFocus
             aria-label="Node text"
             defaultValue={editNode.text}
-            style={{ position: 'absolute', left: editNode.x + pan[0] - 100, top: editNode.y + pan[1], transform: 'translateY(-50%)', width: 200 }}
+            style={{ position: 'absolute', left: editNode.x * zoom + pan[0] - 100, top: editNode.y * zoom + pan[1], transform: 'translateY(-50%)', width: 200 }}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
             onBlur={(e) => commitNode(editNode.id, e.target.value)}
           />
         )}
         {pending && (
-          <div style={{ position: 'absolute', left: pending.x + pan[0], top: pending.y + pan[1], width: pending.w, height: pending.h, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box' }}>
+          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box' }}>
             <textarea
               autoFocus
               aria-label="Text"
+              defaultValue={pending.text}
               onBlur={(e) => commitText(e.target.value)}
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 }}
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom }}
             />
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
@@ -199,7 +207,7 @@ export function Page({ page, smooth, color, tool, onChange }) {
                   const x2 = cx ? e.clientX : r.right, y2 = cy ? e.clientY : r.bottom
                   const x1 = cx ? r.left : e.clientX, y1 = cy ? r.top : e.clientY
                   if (x2 - x1 < 40 || y2 - y1 < 30) return
-                  setPending({ x: pending.x + (x1 - r.left), y: pending.y + (y1 - r.top), w: Math.round(x2 - x1), h: Math.round(y2 - y1) })
+                  setPending({ ...pending, x: pending.x + Math.round((x1 - r.left) / zoom), y: pending.y + Math.round((y1 - r.top) / zoom), w: Math.round((x2 - x1) / zoom), h: Math.round((y2 - y1) / zoom) })
                 }}
                 style={{ position: 'absolute', [cx ? 'right' : 'left']: -5, [cy ? 'bottom' : 'top']: -5, width: 9, height: 9, background: 'var(--gr-color-surface-sunken)', border: '1px solid var(--gr-color-text-default)', cursor: cx === cy ? 'nwse-resize' : 'nesw-resize', touchAction: 'none' }}
               />
@@ -210,6 +218,27 @@ export function Page({ page, smooth, color, tool, onChange }) {
     </div>
   )
 }
+
+const ZOOM_STEP = 1.25
+const clampZoom = (z) => Math.min(4, Math.max(0.25, z))
+// Zoom buttons as paginator items; ZoomBar floats them at the paginator's spot for pages that have no paginator.
+export const ZoomItems = ({ zoom, setZoom }) => (
+  <>
+    <Pagination.Item>
+      <Button variant="secondary" aria-label="Zoom out" disabled={zoom <= 0.25} onClick={() => setZoom(clampZoom(zoom / ZOOM_STEP))}>−</Button>
+    </Pagination.Item>
+    <Pagination.Item>
+      <Button variant="secondary" aria-label="Zoom in" disabled={zoom >= 4} onClick={() => setZoom(clampZoom(zoom * ZOOM_STEP))}>+</Button>
+    </Pagination.Item>
+  </>
+)
+export const ZoomBar = (props) => (
+  <Pagination aria-label="Zoom" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
+    <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
+      <ZoomItems {...props} />
+    </Pagination.List>
+  </Pagination>
+)
 
 const ICONS = {
   hand: 'M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15',
@@ -277,6 +306,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [items, setItems] = useState(initial.items ?? []) // summary: [{ title, pages: [page] }]
   const [newItem, setNewItem] = useState('')
   const [adding, setAdding] = useState(false)
+  const [zoom, setZoom] = useState(1)
   const [tool, setTool] = useState('draw')
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
   const [status, setStatus] = useState('')
@@ -441,7 +471,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} smooth={smooth} color={color} tool={tool} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} smooth={smooth} color={color} tool={tool} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
@@ -465,6 +495,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
                   <Button variant="secondary" aria-label="Remove current page" onClick={removePage}>Remove page</Button>
                 </Pagination.Item>
               )}
+              <ZoomItems zoom={zoom} setZoom={setZoom} />
             </Pagination.List>
           </Pagination>
         </section>

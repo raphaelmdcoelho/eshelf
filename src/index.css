@@ -102,3 +102,10 @@ body:has(.over),
 .over :is(button, input, dialog, [role='toolbar'], [role='group']) {
   pointer-events: auto;
 }
+
+/* Slimmer editor toolbar: less padding and smaller icons than the grass-ds defaults. */
+.gr-toolbar {
+  --gr-toolbar-padding: 4px;
+  --gr-toolbar-icon-size: 18px;
+  --gr-button-padding-block: 2px; /* the Add to note button would otherwise keep the bar tall */
+}
