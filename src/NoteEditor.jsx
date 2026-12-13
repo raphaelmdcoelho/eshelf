@@ -127,7 +127,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, onTool, onSelect, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
+export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
@@ -277,7 +277,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, dash, rubSiz
       let i = e.target.closest(`[data-move^="${tool}:"]`)?.dataset.move.split(':')[1] // clicking a committed one re-opens it
       if (page[list][i]?.src) i = undefined // an image has no markdown to edit
       const size = tool === 'text' ? { w: 160, h: 60 } : { w: 200, h: 140 }
-      return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size } : { list, ...size, ...page[list][i], idx: Number(i) })
+      return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size, ...(tool === 'sticker' && { type: stickerType }) } : { list, ...size, ...page[list][i], idx: Number(i) })
     }
   }
   // Move tool: double-clicking a text or sticker re-opens it for editing.
@@ -303,7 +303,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, dash, rubSiz
     const { list } = pending
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
-      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align }) }] })
+      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align }), ...(list === 'stickers' && { type: pending.type }) }] })
       if (idx == null) onTool('move') // a newly created element hands over to the move tool
     }
     else if (idx != null) onChange(without(list, idx))
@@ -326,6 +326,8 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, dash, rubSiz
     const edit = (patch) => { const l = `${it.kind}s`; onChange({ ...page, [l]: page[l].map((x) => (x.id === selected ? { ...x, ...patch } : x)) }) }
     onSelect?.(it ? { kind: it.kind, it: page[`${it.kind}s`][it.i], edit } : null)
   }, [selected, page, tool])
+  // Checklist stickers: ticking a box rewrites that line's "[ ] "/"[x] " prefix.
+  const toggleLine = (id, n) => onChange({ ...page, stickers: page.stickers.map((st) => st.id !== id ? st : { ...st, text: st.text.split('\n').map((l, k) => k !== n ? l : /^\[x\] /i.test(l) ? l.replace(/^\[x\] /i, '[ ] ') : /^\[ \] /.test(l) ? l.replace('[ ] ', '[x] ') : `[x] ${l}`).join('\n') }) })
   const erase = (kind, i) => tool === 'erase' && onChange(without(kind, i))
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
@@ -381,7 +383,7 @@ export function Page({ page: raw, onTool, onSelect, smooth, weight, dash, rubSiz
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`sticker:${i}`} {...crisp(t, zoom)} onClick={() => erase('stickers', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h }}>{t.src ? <img src={t.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} /> : <div className="sticker"><Markdown text={t.text} /></div>}</div>
+              <div style={{ zoom, width: t.w, height: t.h }}>{t.src ? <img src={t.src} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} /> : <div className="sticker">{stickerBody(t, toggleLine)}</div>}</div>
             </foreignObject>
           ))}
           {tool === 'move' && !drag && hover !== selected && byId(hover) && (() => { const b = byId(hover).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeOpacity=".4" pointerEvents="none" /> })()}
@@ -475,6 +477,14 @@ const ICONS = {
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
+const STICKER_TYPES = { markdown: 'Markdown', checklist: 'Checklist', text: 'Text' }
+const stickerBody = (t, toggle) => t.type === 'checklist'
+  ? t.text.split('\n').map((l, n) => l.trim() && { l, n }).filter(Boolean).map(({ l, n }) => (
+    <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
+      <input type="checkbox" checked={/^\[x\] /i.test(l)} onPointerDown={(e) => e.stopPropagation()} onChange={() => toggle(t.id, n)} />
+      <span style={/^\[x\] /i.test(l) ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{l.replace(/^\[[ x]\] /i, '')}</span>
+    </label>))
+  : t.type === 'text' ? <div style={{ whiteSpace: 'pre-wrap' }}>{t.text}</div> : <Markdown text={t.text} />
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
@@ -484,11 +494,11 @@ const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' 
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel }) {
+export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, stickerType, setStickerType, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel }) {
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
-  const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link' }[tool]
-  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', dash: ['stroke', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' }
+  const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
+  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', dash: ['stroke', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text', stype: kind === 'sticker' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]
   const it = moving && sel?.it
@@ -507,6 +517,8 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   const ak = it ? it.arrow ?? 'none' : arrowKind
   const setAk = (v) => (it ? sel.edit({ arrow: v }) : setArrowKind(v))
   const al = it?.align ?? 'left'
+  const st = it ? it.type ?? 'markdown' : stickerType
+  const setSt = (v) => (it ? sel.edit({ type: v }) : setStickerType(v))
   return (
     <Toolbar>
       <Toolbar.Bar aria-label={tr('Note toolbar')}>
@@ -530,6 +542,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         )}
         {vis('weight') && <Toolbar.Button panel="weight" aria-label={tr('Stroke weight')} title={tr('Stroke weight')}><Icon name="weight" /></Toolbar.Button>}
         {vis('dash') && <Toolbar.Button panel="dash" aria-label={tr('Stroke type')} title={tr('Stroke type')}><Icon name="dash" /></Toolbar.Button>}
+        {can.stype && <Toolbar.Button panel="stype" aria-label={tr('Sticker type')} title={tr('Sticker type')}><Icon name="sticker" /></Toolbar.Button>}
         {tool === 'rub' && <Toolbar.Button panel="rub" aria-label={tr('Rubber size')} title={tr('Rubber size')}><Icon name="size" /></Toolbar.Button>}
         {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label={tr('Smoothness')} title={tr('Smoothness')}><Icon name="smooth" /></Toolbar.Button>}
         {moving && can.shape && <Toolbar.Button panel="shape" aria-label={tr('Shape')} title={tr('Shape')}><Icon name="shape" /></Toolbar.Button>}
@@ -552,6 +565,13 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
             <Toolbar.Button key={key} aria-label={tr(label)} title={tr(label)} aria-pressed={dash === key} style={dash === key ? PRESSED : undefined} onClick={() => setD(key)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={dashArray(key, 3)} opacity={key === 'pencil' ? 0.6 : 1} /></svg>
             </Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {can.stype && (
+        <Toolbar.Bar panel="stype" aria-label={tr('Sticker type options')}>
+          {Object.entries(STICKER_TYPES).map(([key, label]) => (
+            <Toolbar.Button key={key} aria-pressed={st === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(st === key ? PRESSED : null) }} onClick={() => setSt(key)}>{tr(label)}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
@@ -626,6 +646,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [weight, setWeight] = useState(3)
   const [dash, setDash] = useState('solid')
   const [rubSize, setRubSize] = useState(10)
+  const [stickerType, setStickerType] = useState('markdown')
   const [radius, setRadius] = useState(0)
   const [grid, setGrid] = useState(false)
   const [shapeKind, setShapeKind] = useState('rectangle')
@@ -756,7 +777,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -802,7 +823,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} stickerType={stickerType} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label={tr('Pagination')} style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
