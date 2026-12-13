@@ -151,3 +151,10 @@ body:has(.over),
 .sticker pre code { background: none; padding: 0; }
 .sticker blockquote { padding-left: 8px; border-left: 3px solid var(--gr-color-border-strong); }
 .sticker a { color: var(--gr-color-feedback-info-text); }
+
+/* Binder/page icons are transparent PNGs: shadow follows the shape, not the button box. */
+.note-card-img:hover,
+.note-card-img:focus-visible {
+  box-shadow: none;
+  filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.25));
+}

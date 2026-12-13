@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { TextField } from '@grass-ds/react/text-field'
+import { tilt, untilt } from './NotesList'
 
 const TIMEOUT = () => AbortSignal.timeout(8000)
 const JSON_HEADERS = { 'Content-Type': 'application/json' }
@@ -107,7 +108,7 @@ export default function BindersList({ onOpen }) {
           {binders.map((b, i) => (
             <li key={b.id} className="note-item" data-binder-id={b.id} style={{ '--i': i }}>
               <button type="button" onClick={() => onOpen(b)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
-                <img src={`/binder-${b.color}.png`} alt="" style={{ width: '100%', display: 'block' }} />
+                <img className="note-card note-card-img" onMouseMove={tilt} onMouseLeave={untilt} src={`/binder-${b.color}.png`} alt="" style={{ width: '100%', display: 'block' }} />
                 <span style={{ fontWeight: 600 }}>{b.title}</span>
               </button>
               <div className="note-actions">

@@ -15,14 +15,14 @@ const COLORS = {
 }
 
 // Tilt toward the cursor: max 12deg, set as CSS vars so React doesn't re-render.
-function tilt(e) {
+export function tilt(e) {
   const el = e.currentTarget
   const r = el.getBoundingClientRect()
   el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 24}deg`)
   el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 24}deg`)
 }
 
-function untilt(e) {
+export function untilt(e) {
   e.currentTarget.style.removeProperty('--rx')
   e.currentTarget.style.removeProperty('--ry')
 }
