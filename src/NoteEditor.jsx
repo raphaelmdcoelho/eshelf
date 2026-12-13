@@ -190,7 +190,7 @@ export function Page({ page: raw, smooth, shapeKind, arrowKind, color, tool, gri
     const text = value.trim()
     const { list } = pending
     const rest = page[list].filter((_, i) => i !== idx)
-    if (text) onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text }] })
+    if (text || list === 'stickers') onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text }] })
     else if (idx != null) onChange(without(list, idx))
     setPending(null)
   }
