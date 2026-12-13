@@ -54,12 +54,19 @@ const edge = (b, [tx, ty]) => {
   return { x: cx + dx * k, y: cy + dy * k }
 }
 // Normalised bounding box of a shape dragged from one corner to the opposite one.
-const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color) => ({ kind, color, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
+const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color, r) => ({ kind, color, r, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
+// Closed polygon path with every corner rounded by r (capped at half the shortest edge).
+const rounded = (v, r = 0) => {
+  const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
+  const k = Math.min(r, ...v.map((a, i) => len(a, v[(i + 1) % v.length]) / 2))
+  const toward = (a, b) => [a[0] + ((b[0] - a[0]) * k) / len(a, b), a[1] + ((b[1] - a[1]) * k) / len(a, b)]
+  return v.map((a, i) => { const p = toward(a, v[(i + v.length - 1) % v.length]), q = toward(a, v[(i + 1) % v.length]); return `${i ? 'L' : 'M'}${p} Q${a} ${q}` }).join('') + 'Z'
+}
 const ShapeMark = ({ s, hit }) => {
   const p = { fill: hit ? 'transparent' : 'none', stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round' }
   if (s.kind === 'circle') return <ellipse cx={s.x + s.w / 2} cy={s.y + s.h / 2} rx={s.w / 2} ry={s.h / 2} {...p} />
-  if (s.kind === 'triangle') return <polygon points={`${s.x + s.w / 2},${s.y} ${s.x + s.w},${s.y + s.h} ${s.x},${s.y + s.h}`} {...p} />
-  return <rect x={s.x} y={s.y} width={s.w} height={s.h} {...p} />
+  if (s.kind === 'triangle') return <path d={rounded([[s.x + s.w / 2, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]], s.r)} {...p} />
+  return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.r ?? 0, s.w / 2, s.h / 2)} {...p} />
 }
 const uid = () => Math.random().toString(36).slice(2)
 
@@ -84,7 +91,7 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, onTool, smooth, weight, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
+export function Page({ page: raw, onTool, onSelect, smooth, weight, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
@@ -163,7 +170,7 @@ export function Page({ page: raw, onTool, smooth, weight, shapeKind, arrowKind, 
       setLinking(null)
     }
     if (liveShape) {
-      const sh = { id: uid(), ...box(liveShape, shapeKind, color) }
+      const sh = { id: uid(), ...box(liveShape, shapeKind, color, radius) }
       if (sh.w >= 8 && sh.h >= 8) onChange({ ...page, shapes: [...page.shapes, sh] }) // ignore a plain click
       setLiveShape(null)
     }
@@ -211,6 +218,12 @@ export function Page({ page: raw, onTool, smooth, weight, shapeKind, arrowKind, 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+  // Tell the toolbar what is selected (move tool) and how to change it.
+  useEffect(() => {
+    const it = tool === 'move' && byId(selected)
+    const edit = (patch) => { const l = `${it.kind}s`; onChange({ ...page, [l]: page[l].map((x) => (x.id === selected ? { ...x, ...patch } : x)) }) }
+    onSelect?.(it ? { kind: it.kind, it: page[`${it.kind}s`][it.i], edit } : null)
+  }, [selected, page, tool])
   const erase = (kind, i) => tool === 'erase' && onChange(without(kind, i))
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
@@ -233,7 +246,7 @@ export function Page({ page: raw, onTool, smooth, weight, shapeKind, arrowKind, 
             </>
           )}
           <g transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
-          {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color)] : [])].map((sh, i) => (
+          {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color, radius)] : [])].map((sh, i) => (
             <g key={`s${i}`} data-move={`shape:${i}`} onClick={() => erase('shapes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <ShapeMark s={sh} />
               {/* the outline is thin, so a transparent fill makes the whole shape grabbable */}
@@ -333,18 +346,39 @@ const ICONS = {
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
   sticker: 'M4 4h16v10l-6 6H4zM14 20v-6h6',
   grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+  radius: 'M4 20V10a6 6 0 0 1 6-6h10',
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker']], [['link', 'Link']], [['erase', 'Eraser']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
+const RADII = [0, 8, 16, 32]
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear }) {
-  const canColor = tool === 'draw' || tool === 'shape' || tool === 'text'
+export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel }) {
+  // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
+  const moving = tool === 'move'
+  const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link' }[tool]
+  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', shape: kind === 'shape', arrow: kind === 'link' }
+  can.radius = false // set below, once the shape kind is known
+  const vis = (k) => moving || can[k]
+  const off = (k) => moving && !can[k]
+  const it = moving && sel?.it
+  const color = it ? it.color ?? 'currentColor' : c0
+  const setColor = (v) => (it ? sel.edit({ color: v }) : set0(v))
+  const w0 = weight
+  weight = it ? it.w ?? 3 : w0
+  const setW = (v) => (it ? sel.edit({ w: v }) : setWeight(v))
+  const sk = it ? it.kind : shapeKind
+  const setSk = (v) => (it ? sel.edit({ kind: v }) : setShapeKind(v))
+  const rad = it ? it.r ?? 0 : radius
+  const setRad = (v) => (it ? sel.edit({ r: v }) : setRadius(v))
+  can.radius = can.shape && sk !== 'circle'
+  const ak = it ? it.arrow ?? 'none' : arrowKind
+  const setAk = (v) => (it ? sel.edit({ arrow: v }) : setArrowKind(v))
   return (
     <Toolbar>
       <Toolbar.Bar aria-label="Note toolbar">
@@ -361,19 +395,21 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, sha
         <Toolbar.Button aria-label="Grid" title="Grid" aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>
         <Toolbar.Button aria-label="Clear" title="Clear" onClick={onClear}><Icon name="clear" /></Toolbar.Button>
         <span style={{ marginLeft: 'auto' }} />
-        {canColor && (
-          <Toolbar.Button panel="color" aria-label="Stroke color" title="Stroke color">
+        {vis('color') && (
+          <Toolbar.Button panel="color" aria-label="Stroke color" title="Stroke color" disabled={off('color')}>
             <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
           </Toolbar.Button>
         )}
-        {tool === 'draw' && <Toolbar.Button panel="weight" aria-label="Stroke weight" title="Stroke weight"><Icon name="weight" /></Toolbar.Button>}
-        {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>}
-        {tool === 'link' && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads"><Icon name="arrow" /></Toolbar.Button>}
+        {vis('weight') && <Toolbar.Button panel="weight" aria-label="Stroke weight" title="Stroke weight" disabled={off('weight')}><Icon name="weight" /></Toolbar.Button>}
+        {(tool === 'draw' || moving) && <Toolbar.Button panel="smooth" aria-label="Smoothness" title="Smoothness" disabled={moving}><Icon name="smooth" /></Toolbar.Button>}
+        {moving && <Toolbar.Button panel="shape" aria-label="Shape" title="Shape" disabled={off('shape')}><Icon name="shape" /></Toolbar.Button>}
+        {vis('shape') && <Toolbar.Button panel="radius" aria-label="Border radius" title="Border radius" disabled={moving ? !can.radius : sk === 'circle'}><Icon name="radius" /></Toolbar.Button>}
+        {vis('arrow') && <Toolbar.Button panel="arrow" aria-label="Arrowheads" title="Arrowheads" disabled={off('arrow')}><Icon name="arrow" /></Toolbar.Button>}
       </Toolbar.Bar>
-      {tool === 'draw' && (
+      {can.weight && (
         <Toolbar.Bar panel="weight" aria-label="Stroke weight options">
           {WEIGHTS.map((w) => (
-            <Toolbar.Button key={w} aria-label={`${w}px`} title={`${w}px`} aria-pressed={weight === w} style={weight === w ? PRESSED : undefined} onClick={() => setWeight(w)}>
+            <Toolbar.Button key={w} aria-label={`${w}px`} title={`${w}px`} aria-pressed={weight === w} style={weight === w ? PRESSED : undefined} onClick={() => setW(w)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth={w} strokeLinecap="round" /></svg>
             </Toolbar.Button>
           ))}
@@ -386,21 +422,28 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, sha
           ))}
         </Toolbar.Bar>
       )}
-      {tool === 'shape' && (
-        <Toolbar.Bar aria-label="Shape options">
+      {can.shape && (
+        <Toolbar.Bar panel={moving ? 'shape' : undefined} aria-label="Shape options">
           {Object.entries(SHAPES).map(([key, label]) => (
-            <Toolbar.Button key={key} aria-pressed={shapeKind === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(shapeKind === key ? PRESSED : null) }} onClick={() => setShapeKind(key)}>{label}</Toolbar.Button>
+            <Toolbar.Button key={key} aria-pressed={sk === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(sk === key ? PRESSED : null) }} onClick={() => setSk(key)}>{label}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
-      {tool === 'link' && (
+      {can.shape && sk !== 'circle' && (
+        <Toolbar.Bar panel="radius" aria-label="Border radius options">
+          {RADII.map((r) => (
+            <Toolbar.Button key={r} aria-pressed={rad === r} style={{ aspectRatio: 'auto', padding: '0 12px', ...(rad === r ? PRESSED : null) }} onClick={() => setRad(r)}>{r}px</Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {can.arrow && (
         <Toolbar.Bar panel="arrow" aria-label="Arrowhead options">
           {Object.entries(ARROWS).map(([key, label]) => (
-            <Toolbar.Button key={key} aria-pressed={arrowKind === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(arrowKind === key ? PRESSED : null) }} onClick={() => setArrowKind(key)}>{label}</Toolbar.Button>
+            <Toolbar.Button key={key} aria-pressed={ak === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(ak === key ? PRESSED : null) }} onClick={() => setAk(key)}>{label}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
-      {canColor && (
+      {can.color && (
         <Toolbar.Bar panel="color" aria-label="Stroke color options">
           {Object.entries(COLORS).map(([c, label]) => (
             <Toolbar.Button key={c} aria-label={label} title={label} aria-pressed={color === c} style={color === c ? PRESSED : undefined} onClick={() => setColor(c)}>
@@ -425,10 +468,12 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
   const [weight, setWeight] = useState(3)
+  const [radius, setRadius] = useState(0)
   const [grid, setGrid] = useState(false)
   const [shapeKind, setShapeKind] = useState('rectangle')
   const [arrowKind, setArrowKind] = useState('none')
   const [color, setColor] = useState('currentColor')
+  const [sel, setSel] = useState(null) // element selected with the move tool, reported by Page
 
   const item = view && items[view.i]
   const addItem = (e) => {
@@ -553,7 +598,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -599,7 +644,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} onTool={setTool} smooth={smooth} weight={weight} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
           <Pagination aria-label="Pagination" style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>
