@@ -53,7 +53,7 @@ const updatePage = db.prepare('UPDATE pages SET title = ?, content = ? WHERE id 
 const deletePage = db.prepare('DELETE FROM pages WHERE id = ?')
 const listAllNotes = db.prepare('SELECT n.id, n.title, b.title AS binder FROM notes n JOIN binders b ON b.id = n.binder_id ORDER BY b.id DESC, n.id DESC')
 
-const COLORS = ['default', 'red', 'orange', 'yellow', 'green', 'blue', 'purple']
+const COLORS = ['default', 'red', 'yellow', 'green', 'blue', 'purple']
 const listNotes = db.prepare('SELECT id, title, body, color, created_at FROM notes WHERE binder_id = ? ORDER BY id DESC')
 const listBinders = db.prepare('SELECT id, title, color FROM binders ORDER BY id DESC')
 const insertBinder = db.prepare('INSERT INTO binders (title, color) VALUES (?, ?)')

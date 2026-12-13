@@ -3,16 +3,16 @@ import { Button } from '@grass-ds/react/button'
 
 const REQUEST_TIMEOUT_MS = 8000
 
-// Keep in sync with COLORS in server/index.js.
+// Keep in sync with COLORS in server/index.js. Each color has /topic-{image}.png in public/.
 const COLORS = {
-  default: '#e5e7eb',
-  red: '#fecaca',
-  orange: '#fed7aa',
-  yellow: '#fef08a',
-  green: '#bbf7d0',
-  blue: '#bfdbfe',
-  purple: '#e9d5ff',
+  default: 'white',
+  red: 'red',
+  yellow: 'yellow',
+  green: 'green',
+  blue: 'blue',
+  purple: 'purple',
 }
+const topicImg = (color) => `/topic-${COLORS[color] ?? COLORS.default}.png`
 
 // Tilt toward the cursor: max 12deg, set as CSS vars so React doesn't re-render.
 export function tilt(e) {
@@ -106,26 +106,9 @@ export default function NotesList({ binderId, onOpen }) {
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
       {notes.map((note, i) => (
         <li key={note.id} className="note-item" data-note-id={note.id} style={{ position: 'relative', '--i': i }}>
-          <button
-            type="button"
-            className="note-card"
-            onMouseMove={tilt}
-            onMouseLeave={untilt}
-            onClick={() => openNote(note.id)}
-            style={{
-              width: '100%',
-              minHeight: 100,
-              padding: 16,
-              border: '1px solid rgba(0,0,0,.15)',
-              borderRadius: 'var(--gr-radius-surface)',
-              background: COLORS[note.color] ?? COLORS.default,
-              color: '#111',
-              font: 'inherit',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            {note.title}
+          <button type="button" onClick={() => openNote(note.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
+            <img className="note-card note-card-img" onMouseMove={tilt} onMouseLeave={untilt} src={topicImg(note.color)} alt="" style={{ width: '100%', display: 'block' }} />
+            <span style={{ fontWeight: 600 }}>{note.title}</span>
           </button>
           <div className="note-actions">
             <Button
@@ -153,22 +136,10 @@ export default function NotesList({ binderId, onOpen }) {
           </div>
           {openId === note.id && (
             <div role="group" aria-label="Note color" style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
-              {Object.entries(COLORS).map(([name, hex]) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-label={name}
-                  aria-pressed={note.color === name}
-                  onClick={() => pickColor(note.id, name)}
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: '50%',
-                    background: hex,
-                    border: note.color === name ? '2px solid #111' : '1px solid rgba(0,0,0,.3)',
-                    cursor: 'pointer',
-                  }}
-                />
+              {Object.keys(COLORS).map((name) => (
+                <button key={name} type="button" aria-label={name} aria-pressed={note.color === name} onClick={() => pickColor(note.id, name)} style={{ all: 'unset', cursor: 'pointer', borderRadius: 6, padding: 2, outline: note.color === name ? '2px solid currentColor' : 'none' }}>
+                  <img src={topicImg(name)} alt="" width="32" style={{ display: 'block' }} />
+                </button>
               ))}
             </div>
           )}
