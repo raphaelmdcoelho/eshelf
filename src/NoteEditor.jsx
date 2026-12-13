@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
+import { Toolbar } from '@grass-ds/react/toolbar'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
@@ -190,53 +191,63 @@ export function Page({ page, smooth, color, tool, onChange }) {
   )
 }
 
-const TOOLBAR = { display: 'flex', alignItems: 'center', gap: 8, margin: 0, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)' }
+const ICONS = {
+  hand: 'M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15',
+  move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
+  draw: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+  text: 'M4 7V4h16v3M9 20h6M12 4v16',
+  node: 'M6 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z',
+  link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+  erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
+  clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+  smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
+}
+const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
+// Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
+const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw']], [['text', 'Text']], [['node', 'Node'], ['link', 'Link']], [['erase', 'Eraser']]]
+const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
+const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
-// Drawing controls shared by the note and unbound-page editors: toolbar (children go at its right end), then option rows.
+// Drawing controls shared by the note and unbound-page editors: toolbar (children go at its right end), with the color and smoothness option bars below it.
 export function Tools({ tool, setTool, smooth, setSmooth, color, setColor, onClear, children }) {
-  const [showSmooth, setShowSmooth] = useState(false)
-  const [showColor, setShowColor] = useState(false)
+  const canColor = tool === 'draw' || tool === 'node'
   return (
-    <>
-      <div role="toolbar" aria-label="Note toolbar" style={TOOLBAR}>
-            <Button variant={tool === 'hand' ? 'primary' : 'secondary'} aria-pressed={tool === 'hand'} onClick={() => setTool('hand')}>Hand</Button>
-            <Button variant={tool === 'move' ? 'primary' : 'secondary'} aria-pressed={tool === 'move'} onClick={() => setTool('move')}>Move</Button>
-            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
-            <Button variant={tool === 'draw' ? 'primary' : 'secondary'} aria-pressed={tool === 'draw'} onClick={() => setTool('draw')}>Draw</Button>
-            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
-            <Button variant={tool === 'text' ? 'primary' : 'secondary'} aria-pressed={tool === 'text'} onClick={() => setTool('text')}>Text</Button>
-            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
-            <Button variant={tool === 'node' ? 'primary' : 'secondary'} aria-pressed={tool === 'node'} onClick={() => setTool('node')}>Node</Button>
-            <Button variant={tool === 'link' ? 'primary' : 'secondary'} aria-pressed={tool === 'link'} onClick={() => setTool('link')}>Link</Button>
-            <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-color-border-default)' }} />
-            <Button variant={tool === 'erase' ? 'primary' : 'secondary'} aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>Eraser</Button>
-            <Button variant="secondary" onClick={onClear}>Clear</Button>
-          <Button disabled={tool !== 'draw' && tool !== 'node'} variant={showColor ? 'primary' : 'secondary'} aria-label="Stroke color" title="Stroke color" aria-pressed={showColor} onClick={() => setShowColor(!showColor)} style={{ marginLeft: 'auto' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={color} stroke="currentColor" strokeWidth="2" /></svg>
-          </Button>
-          <Button disabled={tool !== 'draw'} variant={showSmooth ? 'primary' : 'secondary'} aria-label="Smoothness" title="Smoothness" aria-pressed={showSmooth} onClick={() => setShowSmooth(!showSmooth)}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 12c3-8 6-8 10 0s7 8 10 0" /></svg>
-          </Button>
+    <Toolbar>
+      <Toolbar.Bar aria-label="Note toolbar">
+        {GROUPS.map((group, g) => (
+          <Fragment key={g}>
+            {g > 0 && <Separator />}
+            {group.map(([t, label]) => (
+              <Toolbar.Button key={t} aria-label={label} title={label} aria-pressed={tool === t} style={tool === t ? PRESSED : undefined} onClick={() => setTool(t)}>
+                <Icon name={t} />
+              </Toolbar.Button>
+            ))}
+          </Fragment>
+        ))}
+        <Toolbar.Button aria-label="Clear" title="Clear" onClick={onClear}><Icon name="clear" /></Toolbar.Button>
+        <Toolbar.Button panel="color" disabled={!canColor} aria-label="Stroke color" title="Stroke color" style={{ marginLeft: 'auto' }}>
+          <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': color }} />
+        </Toolbar.Button>
+        <Toolbar.Button panel="smooth" disabled={tool !== 'draw'} aria-label="Smoothness" title="Smoothness"><Icon name="smooth" /></Toolbar.Button>
         {children}
-      </div>
-      {showSmooth && tool === 'draw' && (
-        <div role="group" aria-label="Smoothness options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+      </Toolbar.Bar>
+      {tool === 'draw' && (
+        <Toolbar.Bar panel="smooth" aria-label="Smoothness options">
           {Object.entries(SMOOTHNESS).map(([key, { label }]) => (
-            <Button key={key} variant={smooth === key ? 'primary' : 'secondary'} aria-pressed={smooth === key} onClick={() => setSmooth(key)}>{label}</Button>
+            <Toolbar.Button key={key} aria-pressed={smooth === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(smooth === key ? PRESSED : null) }} onClick={() => setSmooth(key)}>{label}</Toolbar.Button>
           ))}
-        </div>
+        </Toolbar.Bar>
       )}
-
-      {showColor && (tool === 'draw' || tool === 'node') && (
-        <div role="group" aria-label="Stroke color options" style={{ display: 'flex', gap: 8, padding: '8px 0', borderBottom: '1px solid var(--gr-color-border-default)' }}>
+      {canColor && (
+        <Toolbar.Bar panel="color" aria-label="Stroke color options">
           {Object.entries(COLORS).map(([c, label]) => (
-            <Button key={c} variant={color === c ? 'primary' : 'secondary'} aria-pressed={color === c} aria-label={label} title={label} onClick={() => setColor(c)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill={c} stroke="currentColor" strokeWidth="2" /></svg>
-            </Button>
+            <Toolbar.Button key={c} aria-label={label} title={label} aria-pressed={color === c} style={color === c ? PRESSED : undefined} onClick={() => setColor(c)}>
+              <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': c }} />
+            </Toolbar.Button>
           ))}
-        </div>
+        </Toolbar.Bar>
       )}
-    </>
+    </Toolbar>
   )
 }
 
@@ -371,9 +382,11 @@ export default function NoteEditor({ initial, binderId, onBack }) {
       {item ? (
         <Tools {...{ tool, setTool, smooth, setSmooth, color, setColor, onClear: () => setPage(newPage()) }} />
       ) : (
-        <div role="toolbar" aria-label="Note toolbar" style={TOOLBAR}>
-          <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
-        </div>
+        <Toolbar>
+          <Toolbar.Bar aria-label="Note toolbar">
+            <Button onClick={() => setAdding(true)} style={{ marginLeft: 'auto' }}>Add item</Button>
+          </Toolbar.Bar>
+        </Toolbar>
       )}
       {adding && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="item-info-title" onClose={cancelAdd} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
