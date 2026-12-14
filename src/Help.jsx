@@ -6,6 +6,7 @@ const TOOLS = [
   ['Hand', 'Pan the canvas by dragging. The middle mouse button pans temporarily with any tool.'],
   ['Move', 'Select, drag and resize items (corner handles). Double-click a text or sticker to edit it. Drag a link end to reattach it.'],
   ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
+  ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with Move to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
   ['Shape', 'Rectangles, circles and triangles, with color, stroke type and border radius.'],
   ['Text', 'Click or drag to place free text, with color and alignment.'],
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Move tool it changes the selected sticker.'],
@@ -51,7 +52,7 @@ export default function Help() {
       <S title="Types of tools">
         <ul>
           <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Move')}</li>
-          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
+          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Pen')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
           <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
           <li><b>{t('Canvas options:')}</b> {t('Undo / Redo')}, {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
           <li><b>{t('Item options')}</b> {t('(color, weight, stroke type, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>

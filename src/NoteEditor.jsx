@@ -7,7 +7,7 @@ import { TextField } from '@grass-ds/react/text-field'
 import { Markdown } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
 
-const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [] })
+const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
 const SHAPES = { rectangle: 'Rectangle', triangle: 'Triangle', circle: 'Circle' }
 // Ids of what moves with an item: itself, or for a link (no position of its own) everything at its ends, links included.
@@ -28,6 +28,7 @@ const moved = (page, { kind, key, d: [dx, dy] }) => {
     strokes: page.strokes.map((st) => (ids.includes(st.id) ? { ...st, pts: st.pts.map(shift) } : st)),
     texts: page.texts.map(at),
     shapes: page.shapes.map(at),
+    paths: page.paths.map((pa) => (ids.includes(pa.id) ? { ...pa, pts: pa.pts.map((q) => ({ ...q, p: shift(q.p) })) } : pa)),
     stickers: page.stickers.map(at),
   }
 }
@@ -44,19 +45,19 @@ const crisp = (t, zoom) => ({ width: t.w * zoom, height: t.h * zoom, transform: 
 // Page with an item stretched from bounds b to bounds n (strokes are scaled point by point).
 const resized = (page, { kind, key, b, n }) => {
   const list = `${kind}s`, sx = n.w / (b.w || 1), sy = n.h / (b.h || 1)
-  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : { ...it, ...n }) }
+  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : kind === 'path' ? { ...it, pts: it.pts.map((q) => ({ p: [n.x + (q.p[0] - b.x) * sx, n.y + (q.p[1] - b.y) * sy], ...(q.h && { h: [q.h[0] * sx, q.h[1] * sy] }) })) } : { ...it, ...n }) }
 }
 // Every page is read through this: gives all items an id (links refer to them), turns legacy strokes (bare point lists), legacy
 // baseline texts and legacy mind-map nodes into the current shapes. Returns the same object when nothing needed fixing.
 const norm = (page) => {
-  const old = page.nodes?.length || !page.shapes || !page.links || page.links.some((l) => !l.id) || !page.stickers || (page.strokes ?? []).some((st) => !st.id || Array.isArray(st)) || page.texts.some((t) => !t.id || !t.w) || page.shapes.some((sh) => !sh.id) || page.stickers.some((st) => !st.id)
+  const old = page.nodes?.length || !page.shapes || !page.links || page.links.some((l) => !l.id) || !page.stickers || !page.paths || (page.strokes ?? []).some((st) => !st.id || Array.isArray(st)) || page.texts.some((t) => !t.id || !t.w) || page.shapes.some((sh) => !sh.id) || page.paths?.some((pa) => !pa.id) || page.stickers.some((st) => !st.id)
   if (!old) return page
   const texts = page.texts.map((t) => (t.w ? { ...t, id: t.id ?? uid() } : { id: t.id ?? uid(), text: t.text, x: t.x, y: t.y - 24, w: Math.max(80, t.text.length * 14), h: 32 }))
   // a node was a box centred on x,y; it becomes a text box of the same size
   const nodes = (page.nodes ?? []).map((n) => { const w = Math.max(80, n.text.length * 12 + 32); return { id: n.id, text: n.text, x: n.x - w / 2, y: n.y - 22, w, h: 44 } })
   const strokes = page.strokes.map((st) => ({ ...(Array.isArray(st) ? { pts: st } : st), id: st.id ?? uid() }))
   const { nodes: _gone, ...rest } = page
-  return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: (page.links ?? []).map((l) => ({ ...l, id: l.id ?? uid() })), stickers: (page.stickers ?? []).map((st) => ({ ...st, id: st.id ?? uid() })) }
+  return { ...rest, strokes, texts: [...texts, ...nodes], shapes: (page.shapes ?? []).map((sh) => ({ ...sh, id: sh.id ?? uid() })), links: (page.links ?? []).map((l) => ({ ...l, id: l.id ?? uid() })), stickers: (page.stickers ?? []).map((st) => ({ ...st, id: st.id ?? uid() })), paths: (page.paths ?? []).map((pa) => ({ ...pa, id: pa.id ?? uid() })) }
 }
 // Page with the parts of strokes within RUB of point p cut away; a stroke is split in two when cut in the middle.
 const RUBS = [5, 10, 20, 40] // rubber radii
@@ -77,8 +78,9 @@ const rub = (page, [px, py], links, RUB) => {
 }
 // Bounding box of an item, and the point where the line from its centre towards `to` leaves that box.
 const bounds = (it, kind) => {
-  if (kind !== 'stroke') return { x: it.x, y: it.y, w: it.w, h: it.h }
-  const xs = it.pts.map((p) => p[0]), ys = it.pts.map((p) => p[1])
+  if (kind !== 'stroke' && kind !== 'path') return { x: it.x, y: it.y, w: it.w, h: it.h }
+  const ps = kind === 'path' ? it.pts.map((q) => q.p) : it.pts // shortcut: a path's box is its anchors', not its curve's; fine until curves bulge far past them
+  const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1])
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
 }
 const edge = (b, [tx, ty]) => {
@@ -105,6 +107,17 @@ const ShapeMark = ({ s, hit }) => {
   return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.r ?? 0, s.w / 2, s.h / 2)} {...p} />
 }
 const uid = () => Math.random().toString(36).slice(2)
+// Vector path: anchors { p: [x, y], h?: [dx, dy] }; h is the out handle and its mirror the in handle (no h = corner).
+const ctl = (a, b) => [a.p, a.h ? [a.p[0] + a.h[0], a.p[1] + a.h[1]] : a.p, b.h ? [b.p[0] - b.h[0], b.p[1] - b.h[1]] : b.p, b.p]
+const segs = ({ pts, closed }) => pts.map((a, i) => [a, pts[i + 1] ?? (closed ? pts[0] : null)]).filter(([, b]) => b)
+const pathD = (path) => `M${path.pts[0].p}` + segs(path).map(([a, b]) => `C${ctl(a, b).slice(1)}`).join('') + (path.closed ? 'Z' : '')
+const bez = ([a, b, c, d], t) => [0, 1].map((k) => (1 - t) ** 3 * a[k] + 3 * (1 - t) ** 2 * t * b[k] + 3 * (1 - t) * t * t * c[k] + t ** 3 * d[k])
+// Where to insert a new anchor so it lands on the path nearest to q: { i: index it takes, p }.
+const nearest = (path, q) => {
+  let best = { d: Infinity }
+  segs(path).forEach(([a, b], i) => { for (let n = 0; n <= 20; n++) { const p = bez(ctl(a, b), n / 20), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = { d, i: i + 1, p: p.map(Math.round) } } })
+  return best
+}
 
 // Smoothness levels: every point is kept; each pass is a Taubin smooth (shrink step, then an equal-and-opposite inflate step)
 // that averages neighbours without shrinking the path. Endpoints stay fixed.
@@ -138,15 +151,19 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
   const [selected, setSelected] = useState(null) // move tool: id of the clicked item
   const [hover, setHover] = useState(null) // move tool: id of the item under the pointer
-  useEffect(() => { setSelected(null); setHover(null) }, [tool])
+  useEffect(() => { setSelected(null); setHover(null); setPtSel(null); if (tool !== 'pen') finish() }, [tool])
   const [rs, setRs] = useState(null) // move tool: resizing the selected item: { kind, key, b: bounds at press, n: new bounds, c: [cx, cy] corner }
   const [cut, setCut] = useState(null) // rubber tool: the page with the parts rubbed so far
+  const [draft, setDraft] = useState(null) // pen tool: path being built { pts, closed }
+  const [penDrag, setPenDrag] = useState(false) // pen tool: pulling the handles of the last anchor
+  const [pe, setPe] = useState(null) // move tool: dragging an anchor/handle of the selected path: { k: path index, i: anchor, mode: 'p'|'h', s: handle side, pts, moved }
+  const [ptSel, setPtSel] = useState(null) // move tool: selected anchor of the selected path
   const [anc, setAnc] = useState(null) // move tool: dragging a link end along the border of its item: { i: link index, end: 'fa'|'ta', a: [u, v] }
-  const shown0 = cut ?? (rs ? resized(page, rs) : drag ? moved(page, drag) : page)
+  const shown0 = cut ?? (pe ? { ...page, paths: page.paths.map((pa, n) => (n === pe.k ? { ...pa, pts: pe.pts } : pa)) } : rs ? resized(page, rs) : drag ? moved(page, drag) : page)
   const shown = anc ? { ...shown0, links: shown0.links.map((l, i) => (i === anc.i ? { ...l, [anc.end]: anc.a } : l)) } : shown0
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
-  const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
+  const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers'], ['path', 'paths']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
   shown.links.forEach((l, i) => { // a link is itself linkable, at the middle of its line (only earlier links can be its ends)
     const a = items.find((it) => it.id === l.from), z = items.find((it) => it.id === l.to)
     if (a && z) items.push({ id: l.id, kind: 'link', i, b: { x: (a.b.x + a.b.w / 2 + z.b.x + z.b.w / 2) / 2 - 6, y: (a.b.y + a.b.h / 2 + z.b.y + z.b.h / 2) / 2 - 6, w: 12, h: 12 } })
@@ -157,6 +174,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     return els[0] && shown[`${els[0][0]}s`][els[0][1]]?.id
   }
 
+  const finish = (closed = false) => {
+    if (draft?.pts.length > 1) onChange({ ...page, paths: [...page.paths, { id: uid(), pts: draft.pts, closed, color, w: weight, dash }] })
+    setDraft(null)
+  }
   const point = (e) => {
     const r = e.currentTarget.getBoundingClientRect()
     return [Math.round((e.clientX - r.left - pan[0]) / zoom), Math.round((e.clientY - r.top - pan[1]) / zoom)]
@@ -173,6 +194,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         e.currentTarget.setPointerCapture(e.pointerId)
         return setAnc({ i: byId(selected).i, end, a: shown.links[byId(selected).i][end] ?? [.5, .5] })
       }
+      const { pt, hd } = e.target.dataset ?? {}
+      if (pt != null || hd != null) { // an anchor or handle of the selected path
+        const [i, s] = (pt ?? hd).split(',').map(Number), k = byId(selected).i
+        e.currentTarget.setPointerCapture(e.pointerId)
+        setPtSel(i)
+        return setPe({ k, i, mode: pt != null ? 'p' : 'h', s, pts: page.paths[k].pts })
+      }
+      setPtSel(null)
       const c = e.target.dataset?.corner
       if (c) { // a resize handle of the selected item
         const it = byId(selected)
@@ -191,6 +220,13 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       e.currentTarget.setPointerCapture(e.pointerId)
       return setLinking({ from, to: point(e) })
     }
+    if (tool === 'pen') {
+      const p = point(e), first = draft?.pts[0]
+      e.currentTarget.setPointerCapture(e.pointerId)
+      if (draft?.pts.length > 2 && Math.hypot(p[0] - first.p[0], p[1] - first.p[1]) < 10 / zoom) return finish(true) // back on the first anchor closes the path
+      setDraft({ pts: [...(draft?.pts ?? []), { p }] })
+      return setPenDrag(true)
+    }
     if (tool === 'shape') {
       e.currentTarget.setPointerCapture(e.pointerId)
       const p = point(e)
@@ -205,6 +241,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     setLive([point(e)])
   }
   const move = (e) => {
+    if (pe) {
+      const [px, py] = point(e)
+      return setPe({ ...pe, moved: true, pts: pe.pts.map((q, n) => (n !== pe.i ? q : pe.mode === 'p' ? { ...q, p: [px, py] } : { ...q, h: [(px - q.p[0]) * pe.s, (py - q.p[1]) * pe.s] })) })
+    }
+    if (penDrag) {
+      const [px, py] = point(e), { p } = draft.pts.at(-1), h = [px - p[0], py - p[1]]
+      return setDraft({ pts: draft.pts.map((q, n) => (n === draft.pts.length - 1 ? { p, ...(Math.hypot(...h) > 4 && { h }) } : q)) })
+    }
     if (rs) {
       const { b, c: [cx, cy] } = rs, [px, py] = point(e)
       const fx = b.x + (1 - cx) * b.w, fy = b.y + (1 - cy) * b.h // the corner opposite the handle stays put
@@ -225,6 +269,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   }
   const up = (e) => {
     setGrab(null)
+    setPenDrag(false)
+    if (pe) { if (pe.moved) onChange(shown); setPe(null) }
     if (cut) { onChange(cut); setCut(null) }
     if (rs) { onChange(shown); setRs(null) }
     if (anc) { onChange(shown); setAnc(null) }
@@ -281,9 +327,23 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     }
   }
   // Move tool: double-clicking a text or sticker re-opens it for editing.
+  const sel2 = () => page.paths.find((pa) => pa.id === selected)
   const edit = (e) => {
     if (tool !== 'move' || pending) return
     // elementsFromPoint, not e.target: the pointer capture from the move tool retargets the click to the svg
+    const sp = byId(selected)?.kind === 'path' && sel2()
+    if (sp) {
+      const els = document.elementsFromPoint(e.clientX, e.clientY), a = els.find((el) => el.dataset?.pt != null)?.dataset.pt
+      if (a != null) { // an anchor: toggle corner <-> smooth
+        const i = Number(a.split(',')[0]), pts = sp.pts, [pr, nx] = [pts[i - 1] ?? pts[i], pts[i + 1] ?? pts[i]]
+        const h = pts[i].h ? undefined : [(nx.p[0] - pr.p[0]) / 4 || 20, (nx.p[1] - pr.p[1]) / 4]
+        return onChange({ ...page, paths: page.paths.map((pa) => (pa.id === selected ? { ...pa, pts: pts.map((q, n) => (n !== i ? q : { p: q.p, ...(h && { h }) })) } : pa)) })
+      }
+      if (els.some((el) => el.closest?.('[data-move]')?.dataset.move === `path:${byId(selected).i}`)) { // the path itself: add an anchor there
+        const { i, p } = nearest(sp, point(e))
+        return onChange({ ...page, paths: page.paths.map((pa) => (pa.id === selected ? { ...pa, pts: [...pa.pts.slice(0, i), { p }, ...pa.pts.slice(i)] } : pa)) })
+      }
+    }
     const [kind, i] = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).find(Boolean) ?? []
     if ((kind === 'text' || kind === 'sticker') && !page[`${kind}s`][i].src) setPending({ list: `${kind}s`, ...page[`${kind}s`][i], idx: Number(i) })
   }
@@ -312,8 +372,12 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   useEffect(() => {
     const onKey = (e) => {
       const it = byId(selected)
-      if (e.key === 'Escape') { setLive(null); setLiveShape(null); setLinking(null); return }
+      if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
+      if (ptSel != null && it.kind === 'path' && page.paths[it.i].pts.length > 2) { // Delete on an anchor removes just that anchor
+        onChange({ ...page, paths: page.paths.map((pa, n) => (n === it.i ? { ...pa, pts: pa.pts.filter((_, k) => k !== ptSel) } : pa)) })
+        return setPtSel(null)
+      }
       onChange(it.kind === 'link' ? { ...page, links: links.filter((l) => !dangling(links, [selected]).has(l.id)) } : without(`${it.kind}s`, it.i))
       setSelected(null)
     }
@@ -335,7 +399,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'link' || tool === 'shape' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'pen' || tool === 'link' || tool === 'shape' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -366,6 +430,13 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
+          {[...shown.paths, ...(draft ? [{ ...draft, color, w: weight, dash }] : [])].map((pa, i) => (
+            <g key={`p${i}`} data-move={`path:${i}`} onClick={() => erase('paths', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <path d={pathD(pa)} fill="none" stroke={pa.color ?? 'currentColor'} strokeWidth={pa.w ?? 3} strokeDasharray={dashArray(pa.dash, pa.w ?? 3)} filter={fx(pa.dash)} strokeLinecap="round" strokeLinejoin="round" />
+              {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={pathD(pa)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
+            </g>
+          ))}
+          {draft && draft.pts.map((q, i) => <circle key={`d${i}`} cx={q.p[0]} cy={q.p[1]} r={(i ? 4 : 6) / zoom} fill="var(--gr-color-surface-sunken)" stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} pointerEvents="none" />)}
           {/* userSpaceOnUse: a straight stroke has a zero-height bbox, which would clip a bbox-relative filter region away */}
           <defs><filter id="pencil" filterUnits="userSpaceOnUse" x="-20000" y="-20000" width="40000" height="40000"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.5 1.9" result="g" /><feComposite in="d" in2="g" operator="in" /></filter></defs>
           <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs>
@@ -394,6 +465,17 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                 <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" />
                 {anc && (() => { const t = byId(anc.end === 'fa' ? shown.links[anc.i].from : shown.links[anc.i].to).b; return <rect x={t.x} y={t.y} width={t.w} height={t.h} fill="var(--gr-color-text-default)" fillOpacity=".08" stroke="var(--gr-color-text-default)" strokeWidth={2 / zoom} pointerEvents="none" /> })()}
                 {kind === 'link' && (() => { const l = shown.links[byId(selected).i]; return linkEnds(byId(l.from), byId(l.to), l).map((p, n) => <circle key={n} data-anchor={n ? 'ta' : 'fa'} cx={p.x} cy={p.y} r={(anc?.end === (n ? 'ta' : 'fa') ? 8 : 6) / zoom} fill={anc?.end === (n ? 'ta' : 'fa') ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />) })()}
+                {kind === 'path' && shown.paths[byId(selected).i].pts.map((q, i) => (
+                  <Fragment key={`a${i}`}>
+                    {q.h && [1, -1].map((sg) => (
+                      <Fragment key={sg}>
+                        <line x1={q.p[0]} y1={q.p[1]} x2={q.p[0] + sg * q.h[0]} y2={q.p[1] + sg * q.h[1]} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} pointerEvents="none" />
+                        <circle data-hd={`${i},${sg}`} cx={q.p[0] + sg * q.h[0]} cy={q.p[1] + sg * q.h[1]} r={3.5 / zoom} fill="var(--gr-color-text-default)" style={{ cursor: 'grab' }} />
+                      </Fragment>
+                    ))}
+                    <rect data-pt={`${i}`} x={q.p[0] - 4 / zoom} y={q.p[1] - 4 / zoom} width={8 / zoom} height={8 / zoom} rx={q.h ? 4 / zoom : 0} fill={ptSel === i ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />
+                  </Fragment>
+                ))}
                 {kind !== 'link' && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
                   <rect key={`${cx}${cy}`} data-corner={`${cx},${cy}`} x={b.x - 4 + cx * (b.w + 8) - hs / 2} y={b.y - 4 + cy * (b.h + 8) - hs / 2} width={hs} height={hs} fill="var(--gr-color-surface-sunken)" stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: cx === cy ? 'nwse-resize' : 'nesw-resize' }} />
                 ))}
@@ -478,6 +560,7 @@ const ICONS = {
   grid: 'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
   radius: 'M4 20V10a6 6 0 0 1 6-6h10',
   align: 'M3 5h18M3 10h18M3 15h18M3 20h18',
+  pen: 'M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18zM2 2l7.6 7.6M11 11m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
@@ -518,7 +601,7 @@ function ChecklistEditor({ text, size, onCommit, onCancel }) {
   )
 }
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
+const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['pen', 'Pen'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
 const ALIGNS = { left: 'Left', center: 'Center', right: 'Right', justify: 'Justify' }
@@ -561,8 +644,8 @@ export function useHistory(value, set, key) {
 export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, stickerType, setStickerType, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel, history }) {
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
-  const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
-  const can = { color: ['stroke', 'shape', 'text'].includes(kind), weight: kind === 'stroke', dash: ['stroke', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text', stype: kind === 'sticker' }
+  const kind = moving ? sel?.kind : { draw: 'stroke', pen: 'path', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
+  const can = { color: ['stroke', 'path', 'shape', 'text'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text', stype: kind === 'sticker' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]
   const it = moving && sel?.it

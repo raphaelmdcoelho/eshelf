@@ -95,7 +95,7 @@ export default function PageEditor({ initial, onBack }) {
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, history, onClear: () => history.change({ strokes: [], texts: [], links: [], shapes: [], stickers: [] }) }} />
+          <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, history, onClear: () => history.change({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] }) }} />
         </div>
         {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
         <Button onClick={openDialog} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{t('Add to note')}</Button>
