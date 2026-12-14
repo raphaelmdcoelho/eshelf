@@ -206,7 +206,9 @@ createServer((req, res) => {
 
   if (req.method === 'GET' && req.url === '/api/activity') {
     const q = (tbl) => db.prepare(`SELECT substr(created_at, 1, 7) AS month, COUNT(*) AS n FROM ${tbl} GROUP BY month`).all()
-    return send(res, 200, { binders: q('binders'), notes: q('notes'), pages: q('pages') })
+    // Reviews are counted in the month of their scheduled date: done is a flag with no timestamp.
+    const rv = (t) => db.prepare("SELECT substr(date, 1, 7) AS month, COUNT(*) AS n FROM reviews WHERE done = 1 AND target = ? GROUP BY month").all(t)
+    return send(res, 200, { binders: q('binders'), notes: q('notes'), pages: q('pages'), notesReviewed: rv('note'), pagesReviewed: rv('page') })
   }
   if (req.method === 'GET' && req.url === '/api/reviews') return send(res, 200, listReviews.all())
   if (req.method === 'POST' && req.url === '/api/reviews') {

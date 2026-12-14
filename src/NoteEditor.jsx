@@ -155,9 +155,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
   const [selected, setSelected] = useState(null) // move tool: id of the clicked item
   const [group, setGroup] = useState([]) // move tool: ids of two or more selected items (then `selected` is null)
-  const [box, setBox] = useState(null) // move tool: marquee { from, to } dragged over empty canvas
+  const [marquee, setMarquee] = useState(null) // move tool: marquee { from, to } dragged over empty canvas
   const [hover, setHover] = useState(null) // move tool: id of the item under the pointer
-  useEffect(() => { setSelected(null); setGroup([]); setHover(null); setPtSel(null); if (tool !== 'pen') finish() }, [tool])
+  const selectNext = useRef(null) // id to select once the tool switches to move (a freshly drawn shape)
+  useEffect(() => { setSelected(selectNext.current); selectNext.current = null; setGroup([]); setHover(null); setPtSel(null); if (tool !== 'pen') finish() }, [tool])
   const [rs, setRs] = useState(null) // move tool: resizing the selected item: { kind, key, b: bounds at press, n: new bounds, c: [cx, cy] corner }
   const [cut, setCut] = useState(null) // rubber tool: the page with the parts rubbed so far
   const [draft, setDraft] = useState(null) // pen tool: path being built { pts, closed }
@@ -225,7 +226,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       const id = kind && shown[`${kind}s`][key]?.id
       e.currentTarget.setPointerCapture(e.pointerId)
       if (e.shiftKey && id) return pick(group.length ? group : selected ? [selected] : [], id)
-      if (!kind) { pick([]); return setBox({ from: point(e), to: point(e) }) } // empty canvas: clear, and start a marquee
+      if (!kind) { pick([]); return setMarquee({ from: point(e), to: point(e) }) } // empty canvas: clear, and start a marquee
       const many = group.includes(id) // dragging a member moves the whole group
       if (!many) pick([id])
       return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0], ...(many && { ids: group.flatMap((g) => ends(page, g)) }) })
@@ -276,7 +277,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       return setAnc({ ...anc, a: snap(byId(anc.end === 'fa' ? l.from : l.to).b, point(e)) })
     }
     if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
-    if (box) return setBox({ ...box, to: point(e) })
+    if (marquee) return setMarquee({ ...marquee, to: point(e) })
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
     if (cut) return setCut(rub(cut, point(e), links, rubSize))
     if (linking) return setLinking({ ...linking, to: point(e) })
@@ -287,10 +288,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const up = (e) => {
     setGrab(null)
     setPenDrag(false)
-    if (box) {
-      const [x0, x1] = [box.from[0], box.to[0]].sort((a, b) => a - b), [y0, y1] = [box.from[1], box.to[1]].sort((a, b) => a - b)
+    if (marquee) {
+      const [x0, x1] = [marquee.from[0], marquee.to[0]].sort((a, b) => a - b), [y0, y1] = [marquee.from[1], marquee.to[1]].sort((a, b) => a - b)
       pick(items.filter(({ kind, b }) => kind !== 'link' && b.x <= x1 && b.x + b.w >= x0 && b.y <= y1 && b.y + b.h >= y0).map((it) => it.id))
-      setBox(null)
+      setMarquee(null)
     }
     if (pe) { if (pe.moved) onChange(shown); setPe(null) }
     if (cut) { onChange(cut); setCut(null) }
@@ -310,7 +311,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     }
     if (liveShape) {
       const sh = { id: uid(), ...box(liveShape, shapeKind, color, radius, dash) }
-      if (sh.w >= 8 && sh.h >= 8) onChange({ ...page, shapes: [...page.shapes, sh] }) // ignore a plain click
+      if (sh.w >= 8 && sh.h >= 8) { onChange({ ...page, shapes: [...page.shapes, sh] }); selectNext.current = sh.id; onTool('move') } // ignore a plain click
       setLiveShape(null)
     }
     if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color, w: weight, dash }] })
@@ -383,9 +384,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     const { idx, x, y, w, h, id } = pending
     const text = value.trim()
     const { list } = pending
+    if (list === 'shapes') { onChange({ ...page, shapes: page.shapes.map((s, i) => (i === idx ? { ...s, text } : s)) }); return setPending(null) }
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
-      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align }), ...(list === 'stickers' && { type: pending.type }) }] })
+      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align, valign: pending.valign }), ...(list === 'stickers' && { type: pending.type }) }] })
       if (idx == null) onTool('move') // a newly created element hands over to the move tool
     }
     else if (idx != null) onChange(without(list, idx))
@@ -398,6 +400,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         const gone = dangling(links, group), keep = (x) => !gone.has(x.id)
         onChange({ ...page, strokes: page.strokes.filter(keep), texts: page.texts.filter(keep), shapes: page.shapes.filter(keep), stickers: page.stickers.filter(keep), paths: page.paths.filter(keep), links: links.filter(keep) })
         return setGroup([])
+      }
+      if (e.key === 'Tab' && it?.kind === 'shape' && tool === 'move' && !pending && !e.target.closest?.('input,textarea')) { // Tab types inside the selected shape
+        e.preventDefault()
+        return setPending({ list: 'shapes', ...page.shapes[it.i], idx: it.i, text: page.shapes[it.i].text ?? '', align: page.shapes[it.i].align ?? 'center' })
       }
       if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
@@ -482,9 +488,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             </g>
           ))}
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
+            <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
+              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{sh.text}</div></div>
+            </foreignObject>
+          ))}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h }}><div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', height: '100%', textAlign: t.align }}>{t.text}</div></div>
+              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', maxHeight: '100%', textAlign: t.align }}>{t.text}</div></div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
@@ -494,7 +505,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           ))}
           {tool === 'move' && !drag && hover !== selected && byId(hover) && (() => { const b = byId(hover).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeOpacity=".4" pointerEvents="none" /> })()}
           {tool === 'move' && group.map((id) => byId(id) && <rect key={id} x={byId(id).b.x - 4} y={byId(id).b.y - 4} width={byId(id).b.w + 8} height={byId(id).b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="4 3" pointerEvents="none" />)}
-          {box && <rect x={Math.min(box.from[0], box.to[0])} y={Math.min(box.from[1], box.to[1])} width={Math.abs(box.to[0] - box.from[0])} height={Math.abs(box.to[1] - box.from[1])} fill="var(--gr-color-text-default)" fillOpacity=".06" stroke="var(--gr-color-text-default)" strokeDasharray="4 3" pointerEvents="none" />}
+          {marquee && <rect x={Math.min(marquee.from[0], marquee.to[0])} y={Math.min(marquee.from[1], marquee.to[1])} width={Math.abs(marquee.to[0] - marquee.from[0])} height={Math.abs(marquee.to[1] - marquee.from[1])} fill="var(--gr-color-text-default)" fillOpacity=".06" stroke="var(--gr-color-text-default)" strokeDasharray="4 3" pointerEvents="none" />}
           {tool === 'move' && byId(selected) && (() => {
             const { b, kind } = byId(selected), hs = 9 / zoom
             return (
@@ -526,11 +537,23 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             {pending.list === 'stickers' && pending.type === 'checklist' ? (
               <ChecklistEditor text={pending.text} size={14 * zoom} onCommit={commitText} onCancel={() => setPending(null)} />
             ) : <textarea
+              key={pending.id}
               autoFocus
               aria-label={pending.list === 'stickers' ? tr('Sticker markdown') : tr('Text')}
               defaultValue={pending.text}
-              onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : commitText(e.target.value))}
-              onKeyDown={(e) => { if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
+              onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : e.target.dataset.done || commitText(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === 'Tab' && pending.list === 'shapes') { // Tab again: save this text and edit the next shape linked from it
+                  e.preventDefault()
+                  const next = links.map((l) => l.from === pending.id && byId(l.to)?.kind === 'shape' && byId(l.to)).find(Boolean)
+                  if (!next) return
+                  e.target.dataset.done = 1
+                  commitText(e.target.value)
+                  const sh = page.shapes[next.i]
+                  setSelected(next.id)
+                  return setPending({ list: 'shapes', ...sh, idx: next.i, text: sh.text ?? '', align: sh.align ?? 'center' })
+                }
+                if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
               style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom, textAlign: pending.align }}
             />}
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
@@ -644,6 +667,7 @@ function ChecklistEditor({ text, size, onCommit, onCancel }) {
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['pen', 'Pen'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
+const VALIGNS = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } // vertical alignment -> flex justify
 const ALIGNS = { left: 'Left', center: 'Center', right: 'Right', justify: 'Justify' }
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
@@ -685,7 +709,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
   const kind = moving ? sel?.kind : { draw: 'stroke', pen: 'path', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
-  const can = { color: ['stroke', 'path', 'shape', 'text'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text', stype: kind === 'sticker' }
+  const can = { color: ['stroke', 'path', 'shape', 'text'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' || (moving && kind === 'shape'), stype: kind === 'sticker' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]
   const it = moving && sel?.it
@@ -703,7 +727,8 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   can.radius = can.shape && sk !== 'circle'
   const ak = it ? it.arrow ?? 'none' : arrowKind
   const setAk = (v) => (it ? sel.edit({ arrow: v }) : setArrowKind(v))
-  const al = it?.align ?? 'left'
+  const va = it?.valign ?? (kind === 'shape' ? 'middle' : 'top')
+  const al = it?.align ?? (it && kind === 'shape' ? 'center' : 'left')
   const st = it ? it.type ?? 'markdown' : stickerType
   const setSt = (v) => (it ? sel.edit({ type: v }) : setStickerType(v))
   return (
@@ -789,6 +814,10 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         <Toolbar.Bar panel="align" aria-label={tr('Text alignment options')}>
           {Object.entries(ALIGNS).map(([key, label]) => (
             <Toolbar.Button key={key} aria-pressed={al === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(al === key ? PRESSED : null) }} onClick={() => sel.edit({ align: key })}>{tr(label)}</Toolbar.Button>
+          ))}
+          <Separator />
+          {Object.keys(VALIGNS).map((key) => (
+            <Toolbar.Button key={key} aria-pressed={va === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(va === key ? PRESSED : null) }} onClick={() => sel.edit({ valign: key })}>{tr(key[0].toUpperCase() + key.slice(1))}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
