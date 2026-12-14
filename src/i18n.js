@@ -34,6 +34,7 @@ const PT = {
   'Remove page': 'Remover página', 'Remove current page': 'Remover página atual', Pagination: 'Paginação', 'Zoom in': 'Aumentar zoom', 'Zoom out': 'Diminuir zoom', Zoom: 'Zoom',
   'Note toolbar': 'Barra de ferramentas', 'Sticker markdown': 'Markdown do adesivo', Text: 'Texto',
   Hand: 'Mão', Move: 'Mover', Draw: 'Desenhar', Shape: 'Forma', Sticker: 'Adesivo', Image: 'Imagem', 'Could not upload the image.': 'Não foi possível enviar a imagem.', Link: 'Ligação', Eraser: 'Borracha', Rubber: 'Apagador',
+  Undo: 'Desfazer', Redo: 'Refazer', 'Undo / Redo': 'Desfazer / Refazer', 'Step back or forward through the edits made to the current page.': 'Volte ou avance nas edições feitas na página atual.', 'Ctrl+Z / Ctrl+Y': 'Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).': 'Desfazer / refazer (Ctrl+Shift+Z também refaz).',
   Grid: 'Grade', Clear: 'Limpar', 'Stroke color': 'Cor do traço', 'Stroke weight': 'Espessura do traço', Smoothness: 'Suavidade', 'Rubber size': 'Tamanho do apagador', 'Rubber size options': 'Opções de tamanho do apagador', 'Stroke type': 'Tipo de traço', 'Stroke type options': 'Opções de tipo de traço', Solid: 'Contínuo', Dashed: 'Tracejado', Dotted: 'Pontilhado', Pencil: 'Lápis', 'Border radius': 'Raio da borda',
   'Text alignment': 'Alinhamento do texto', Arrowheads: 'Pontas de seta', 'Stroke weight options': 'Opções de espessura', 'Smoothness options': 'Opções de suavidade',
   'Text alignment options': 'Opções de alinhamento', 'Shape options': 'Opções de forma', 'Border radius options': 'Opções de raio da borda',

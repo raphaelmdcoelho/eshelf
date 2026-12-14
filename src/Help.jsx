@@ -15,12 +15,14 @@ const TOOLS = [
   ['Rubber', 'Rub over a stroke to erase only the parts under the cursor; pick its size (5, 10, 20 or 40 px).'],
 ]
 const OPTIONS = [
+  ['Undo / Redo', 'Step back or forward through the edits made to the current page.'],
   ['Grid', 'Show or hide a background grid.'],
   ['Clear', 'Empty the sheet.'],
   ['Zoom − / +', 'Zoom the canvas out and in.'],
 ]
 const KEYS = [
   ['Esc', 'Cancel the element being created, edited or linked.'],
+  ['Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).'],
   ['Delete', 'Delete the selected item (Move tool).'],
   ['Double-click', 'Edit a text or sticker (Move tool).'],
   ['Middle mouse + drag', 'Pan the canvas with any tool.'],
@@ -51,7 +53,7 @@ export default function Help() {
           <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Move')}</li>
           <li><b>{t('Create:')}</b> {t('Draw')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
           <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
-          <li><b>{t('Canvas options:')}</b> {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
+          <li><b>{t('Canvas options:')}</b> {t('Undo / Redo')}, {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
           <li><b>{t('Item options')}</b> {t('(color, weight, stroke type, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>
         </ul>
       </S>

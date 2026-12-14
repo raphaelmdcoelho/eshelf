@@ -466,6 +466,8 @@ const ICONS = {
   link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
   rub: 'M7 21h10M19 8l-8.5 8.5a2 2 0 0 1-2.8 0l-3.2-3.2a2 2 0 0 1 0-2.8L13 2l6 6z',
   erase: 'M20 20H9l-5.3-5.3a1 1 0 0 1 0-1.4l9-9a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 20M7 11l6 6',
+  undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   weight: 'M3 5h18M3 11h18M3 18h18',
   size: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
@@ -523,8 +525,40 @@ const ALIGNS = { left: 'Left', center: 'Center', right: 'Right', justify: 'Justi
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
 
+// Undo/redo of one canvas: `change` replaces `set` for edits; the stacks reset when `key` (the page shown) changes.
+export function useHistory(value, set, key) {
+  const h = useRef({ past: [], future: [] })
+  const [, bump] = useState(0)
+  const cur = useRef()
+  cur.current = value
+  useEffect(() => { h.current = { past: [], future: [] }; bump((n) => n + 1) }, [key])
+  const move = (from, to) => { if (!h.current[from].length) return; h.current[to].push(cur.current); set(h.current[from].pop()); bump((n) => n + 1) }
+  const api = {
+    canUndo: h.current.past.length > 0,
+    canRedo: h.current.future.length > 0,
+    undo: () => move('past', 'future'),
+    redo: () => move('future', 'past'),
+    change: (next) => { h.current.past.push(cur.current); h.current.future = []; set(next); bump((n) => n + 1) },
+  }
+  const latest = useRef()
+  latest.current = api
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.target.closest?.('input, textarea, select, [contenteditable]')) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) latest.current.undo()
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) latest.current.redo()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return api
+}
+
 // Drawing controls shared by the note and unbound-page editors: toolbar, with the color and smoothness option bars below it.
-export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, stickerType, setStickerType, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel }) {
+export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, stickerType, setStickerType, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel, history }) {
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
   const kind = moving ? sel?.kind : { draw: 'stroke', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
@@ -562,6 +596,8 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
             ))}
           </Fragment>
         ))}
+        <Toolbar.Button aria-label={tr('Undo')} title={`${tr('Undo')} (Ctrl+Z)`} disabled={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Toolbar.Button>
+        <Toolbar.Button aria-label={tr('Redo')} title={`${tr('Redo')} (Ctrl+Y)`} disabled={!history.canRedo} onClick={history.redo}><Icon name="redo" /></Toolbar.Button>
         <Toolbar.Button aria-label={tr('Grid')} title={tr('Grid')} aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>
         <Toolbar.Button aria-label={tr('Clear')} title={tr('Clear')} onClick={onClear}><Icon name="clear" /></Toolbar.Button>
         <span style={{ marginLeft: 'auto' }} />
@@ -708,6 +744,8 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const setPage = (page) =>
     setItems(items.map((it, i) => (i !== view.i ? it : { ...it, pages: it.pages.map((pg, p) => (p === view.p ? page : pg)) })))
 
+  const history = useHistory(item?.pages[view.p], setPage, view && `${view.i}-${view.p}`)
+
   // Autosave: debounce edits, serialize requests (so a first POST finishes before the next PUT), flush on leave.
   const idRef = useRef(initial.id ?? null)
   const lastSaved = useRef(JSON.stringify([title, items]))
@@ -807,7 +845,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         {crumbs}
         </div>
       )}
-      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setPage(newPage()) }} />}
+      {item && <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, history, onClear: () => history.change(newPage()) }} />}
       {!item && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -853,7 +891,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
         </section>
       ) : (
         <section aria-label={item.title}>
-          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} stickerType={stickerType} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={setPage} />
+          <Page key={`${view.i}-${view.p}`} radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} stickerType={stickerType} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={item.pages[view.p]} onChange={history.change} />
           <Pagination aria-label={tr('Pagination')} style={{ position: 'fixed', left: 0, right: 0, bottom: 110, display: 'flex', justifyContent: 'center' }}>
             {/* Floats over the canvas, so it needs its own fill. */}
             <Pagination.List style={{ background: 'var(--gr-color-surface-sunken)', borderRadius: 8, padding: 4 }}>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
-import { Page, Tools, ZoomBar } from './NoteEditor.jsx'
+import { Page, Tools, ZoomBar, useHistory } from './NoteEditor.jsx'
 import { t } from './i18n.js'
 
 const T = () => AbortSignal.timeout(8000)
@@ -28,6 +28,8 @@ export default function PageEditor({ initial, onBack }) {
   const [status, setStatus] = useState('')
   const [notes, setNotes] = useState(null) // null = dialog closed
   const [noteId, setNoteId] = useState('')
+
+  const history = useHistory(content, setContent, initial.id)
 
   const latest = useRef()
   latest.current = { title, content }
@@ -93,12 +95,12 @@ export default function PageEditor({ initial, onBack }) {
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 16 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, onClear: () => setContent({ strokes: [], texts: [], links: [], shapes: [], stickers: [] }) }} />
+          <Tools {...{ sel, radius, setRadius, tool, setTool, smooth, setSmooth, weight, setWeight, dash, setDash, stickerType, setStickerType, rubSize, setRubSize, shapeKind, setShapeKind, arrowKind, setArrowKind, color, setColor, grid, setGrid, history, onClear: () => history.change({ strokes: [], texts: [], links: [], shapes: [], stickers: [] }) }} />
         </div>
         {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
         <Button onClick={openDialog} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{t('Add to note')}</Button>
       </div>
-      <Page radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} stickerType={stickerType} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={content} onChange={setContent} />
+      <Page radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} stickerType={stickerType} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={content} onChange={history.change} />
       <ZoomBar zoom={zoom} setZoom={setZoom} />
       {notes && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="add-to-note" onClose={() => setNotes(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
