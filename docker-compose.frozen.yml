@@ -1,0 +1,28 @@
+# Frozen snapshot of the app (git tag v1-frozen), for comparison. Never redeployed by pushes to main.
+# No published ports: the live Caddy proxies FROZEN_DOMAIN to frozen-web over the shared "edge" network.
+name: eshelf-frozen
+
+services:
+  api:
+    image: ghcr.io/raphaelmdcoelho/eshelf-api:v1-frozen
+    restart: unless-stopped
+    volumes:
+      - data:/data
+
+  web:
+    image: ghcr.io/raphaelmdcoelho/eshelf-web:v1-frozen
+    restart: unless-stopped
+    environment:
+      DOMAIN: ":80" # plain HTTP: TLS is terminated by the live Caddy
+    networks:
+      default:
+      edge:
+        aliases: [frozen-web]
+    depends_on: [api]
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  data:

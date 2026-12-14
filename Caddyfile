@@ -10,3 +10,8 @@
 		file_server
 	}
 }
+
+# Frozen snapshot (v1-frozen) running as its own stack.
+{$FROZEN_DOMAIN:frozen.invalid} {
+	reverse_proxy frozen-web:80
+}

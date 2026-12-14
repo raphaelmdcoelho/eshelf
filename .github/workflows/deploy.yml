@@ -60,4 +60,4 @@ jobs:
           scp -i ~/.ssh/id -P "$PORT" docker-compose.prod.yml "$TARGET:/opt/eshelf/docker-compose.yml"
           # The job token pulls the private images; it expires when the job ends.
           echo "$GHCR_TOKEN" | ssh $OPTS "$TARGET" \
-            "docker login ghcr.io -u $ACTOR --password-stdin && cd /opt/eshelf && docker compose pull && docker compose up -d && docker image prune -f"
+            "docker login ghcr.io -u $ACTOR --password-stdin && (docker network create edge 2>/dev/null || true) && cd /opt/eshelf && docker compose pull && docker compose up -d && docker image prune -f"

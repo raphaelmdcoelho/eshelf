@@ -11,9 +11,15 @@ services:
     ports: ["80:80", "443:443"]
     environment:
       DOMAIN: ${DOMAIN:-:80}
+      FROZEN_DOMAIN: ${FROZEN_DOMAIN:-frozen.${DOMAIN:-invalid}}
     volumes:
       - caddy:/data
+    networks: [default, edge] # edge reaches the frozen stack (docker-compose.frozen.yml)
     depends_on: [api]
+
+networks:
+  edge:
+    external: true
 
 volumes:
   data:
