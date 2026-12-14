@@ -19,8 +19,8 @@ const dangling = (links, gone) => {
   return ids
 }
 // Page with the item being dragged shifted by d.
-const moved = (page, { kind, key, d: [dx, dy] }) => {
-  const ids = ends(page, page[`${kind}s`][key].id)
+const moved = (page, { kind, key, ids: all, d: [dx, dy] }) => {
+  const ids = all ?? ends(page, page[`${kind}s`][key].id)
   const shift = ([x, y]) => [x + dx, y + dy]
   const at = (it) => (ids.includes(it.id) ? { ...it, x: it.x + dx, y: it.y + dy } : it)
   return {
@@ -45,7 +45,7 @@ const crisp = (t, zoom) => ({ width: t.w * zoom, height: t.h * zoom, transform: 
 // Page with an item stretched from bounds b to bounds n (strokes are scaled point by point).
 const resized = (page, { kind, key, b, n }) => {
   const list = `${kind}s`, sx = n.w / (b.w || 1), sy = n.h / (b.h || 1)
-  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : kind === 'path' ? { ...it, pts: it.pts.map((q) => ({ p: [n.x + (q.p[0] - b.x) * sx, n.y + (q.p[1] - b.y) * sy], ...(q.h && { h: [q.h[0] * sx, q.h[1] * sy] }) })) } : { ...it, ...n }) }
+  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : kind === 'path' ? { ...it, pts: it.pts.map((q) => ({ ...q, p: [n.x + (q.p[0] - b.x) * sx, n.y + (q.p[1] - b.y) * sy], ...(q.h && { h: [q.h[0] * sx, q.h[1] * sy] }) })) } : { ...it, ...n }) }
 }
 // Every page is read through this: gives all items an id (links refer to them), turns legacy strokes (bare point lists), legacy
 // baseline texts and legacy mind-map nodes into the current shapes. Returns the same object when nothing needed fixing.
@@ -106,16 +106,20 @@ const ShapeMark = ({ s, hit }) => {
   if (s.kind === 'triangle') return <path d={rounded([[s.x + s.w / 2, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]], s.r)} {...p} />
   return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.r ?? 0, s.w / 2, s.h / 2)} {...p} />
 }
+// Page with the paths ps merged into the first one (see subs).
+const join = (page, ps) => ({ ...page, paths: page.paths.filter((pa) => !ps.slice(1).includes(pa)).map((pa) => (pa === ps[0] ? { ...pa, pts: [...pa.pts, ...ps.slice(1).flatMap((b) => b.pts.map((q, k) => (k ? q : { ...q, m: true, c: b.closed })))] } : pa)) })
 const uid = () => Math.random().toString(36).slice(2)
 // Vector path: anchors { p: [x, y], h?: [dx, dy] }; h is the out handle and its mirror the in handle (no h = corner).
 const ctl = (a, b) => [a.p, a.h ? [a.p[0] + a.h[0], a.p[1] + a.h[1]] : a.p, b.h ? [b.p[0] - b.h[0], b.p[1] - b.h[1]] : b.p, b.p]
-const segs = ({ pts, closed }) => pts.map((a, i) => [a, pts[i + 1] ?? (closed ? pts[0] : null)]).filter(([, b]) => b)
-const pathD = (path) => `M${path.pts[0].p}` + segs(path).map(([a, b]) => `C${ctl(a, b).slice(1)}`).join('') + (path.closed ? 'Z' : '')
+// A merged path holds several subpaths: an anchor with m: true starts a new one, and its c says whether that subpath is closed.
+const subs = ({ pts, closed }) => pts.reduce((o, q, i) => (!i || q.m ? o.push({ at: i, pts: [q], closed: i ? q.c : closed }) : o.at(-1).pts.push(q), o), [])
+const segs = (path) => subs(path).flatMap(({ at, pts, closed }) => pts.map((a, k) => [a, pts[k + 1] ?? (closed ? pts[0] : null), at + k + 1]).filter(([, b]) => b)) // [from, to, index a new anchor between them takes]
+const pathD = (path) => subs(path).map((sp) => `M${sp.pts[0].p}` + segs({ pts: sp.pts, closed: sp.closed }).map(([a, b]) => `C${ctl(a, b).slice(1)}`).join('') + (sp.closed ? 'Z' : '')).join('')
 const bez = ([a, b, c, d], t) => [0, 1].map((k) => (1 - t) ** 3 * a[k] + 3 * (1 - t) ** 2 * t * b[k] + 3 * (1 - t) * t * t * c[k] + t ** 3 * d[k])
 // Where to insert a new anchor so it lands on the path nearest to q: { i: index it takes, p }.
 const nearest = (path, q) => {
   let best = { d: Infinity }
-  segs(path).forEach(([a, b], i) => { for (let n = 0; n <= 20; n++) { const p = bez(ctl(a, b), n / 20), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = { d, i: i + 1, p: p.map(Math.round) } } })
+  segs(path).forEach(([a, b, j]) => { for (let n = 0; n <= 20; n++) { const p = bez(ctl(a, b), n / 20), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < best.d) best = { d, i: j, p: p.map(Math.round) } } })
   return best
 }
 
@@ -150,8 +154,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const [liveShape, setLiveShape] = useState(null) // shape tool: { from, to } while dragging
   const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
   const [selected, setSelected] = useState(null) // move tool: id of the clicked item
+  const [group, setGroup] = useState([]) // move tool: ids of two or more selected items (then `selected` is null)
+  const [box, setBox] = useState(null) // move tool: marquee { from, to } dragged over empty canvas
   const [hover, setHover] = useState(null) // move tool: id of the item under the pointer
-  useEffect(() => { setSelected(null); setHover(null); setPtSel(null); if (tool !== 'pen') finish() }, [tool])
+  useEffect(() => { setSelected(null); setGroup([]); setHover(null); setPtSel(null); if (tool !== 'pen') finish() }, [tool])
   const [rs, setRs] = useState(null) // move tool: resizing the selected item: { kind, key, b: bounds at press, n: new bounds, c: [cx, cy] corner }
   const [cut, setCut] = useState(null) // rubber tool: the page with the parts rubbed so far
   const [draft, setDraft] = useState(null) // pen tool: path being built { pts, closed }
@@ -168,6 +174,13 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     const a = items.find((it) => it.id === l.from), z = items.find((it) => it.id === l.to)
     if (a && z) items.push({ id: l.id, kind: 'link', i, b: { x: (a.b.x + a.b.w / 2 + z.b.x + z.b.w / 2) / 2 - 6, y: (a.b.y + a.b.h / 2 + z.b.y + z.b.h / 2) / 2 - 6, w: 12, h: 12 } })
   })
+  const gs = page.groups ?? [] // [{ id, ids }]: items that select and move together
+  const expand = (ids) => { const out = new Set(ids); gs.forEach((g) => g.ids.some((i) => out.has(i)) && g.ids.forEach((i) => byId(i) && out.add(i))); return [...out] }
+  const pick = (ids, toggle) => { // the selection becomes ids, with toggle added or removed
+    const mates = toggle && expand([toggle]) // a group is picked, or dropped, whole
+    const next = expand(toggle ? (ids.includes(toggle) ? ids.filter((x) => !mates.includes(x)) : [...ids, ...mates]) : ids)
+    setGroup(next.length > 1 ? next : []); setSelected(next.length === 1 ? next[0] : null)
+  }
   const byId = (id) => items.find((it) => it.id === id)
   const itemAt = (e) => { // the link-able item under a pointer event, top-most first
     const els = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).filter(Boolean)
@@ -209,10 +222,13 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         return setRs({ kind: it.kind, key: it.i, b: it.b, n: it.b, c: c.split(',').map(Number) })
       }
       const [kind, key] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []
-      setSelected(kind ? shown[`${kind}s`][key]?.id : null)
-      if (!kind) return
+      const id = kind && shown[`${kind}s`][key]?.id
       e.currentTarget.setPointerCapture(e.pointerId)
-      return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0] })
+      if (e.shiftKey && id) return pick(group.length ? group : selected ? [selected] : [], id)
+      if (!kind) { pick([]); return setBox({ from: point(e), to: point(e) }) } // empty canvas: clear, and start a marquee
+      const many = group.includes(id) // dragging a member moves the whole group
+      if (!many) pick([id])
+      return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0], ...(many && { ids: group.flatMap((g) => ends(page, g)) }) })
     }
     if (tool === 'link') {
       const from = itemAt(e)
@@ -260,6 +276,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       return setAnc({ ...anc, a: snap(byId(anc.end === 'fa' ? l.from : l.to).b, point(e)) })
     }
     if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
+    if (box) return setBox({ ...box, to: point(e) })
     if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
     if (cut) return setCut(rub(cut, point(e), links, rubSize))
     if (linking) return setLinking({ ...linking, to: point(e) })
@@ -270,6 +287,11 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const up = (e) => {
     setGrab(null)
     setPenDrag(false)
+    if (box) {
+      const [x0, x1] = [box.from[0], box.to[0]].sort((a, b) => a - b), [y0, y1] = [box.from[1], box.to[1]].sort((a, b) => a - b)
+      pick(items.filter(({ kind, b }) => kind !== 'link' && b.x <= x1 && b.x + b.w >= x0 && b.y <= y1 && b.y + b.h >= y0).map((it) => it.id))
+      setBox(null)
+    }
     if (pe) { if (pe.moved) onChange(shown); setPe(null) }
     if (cut) { onChange(cut); setCut(null) }
     if (rs) { onChange(shown); setRs(null) }
@@ -337,7 +359,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       if (a != null) { // an anchor: toggle corner <-> smooth
         const i = Number(a.split(',')[0]), pts = sp.pts, [pr, nx] = [pts[i - 1] ?? pts[i], pts[i + 1] ?? pts[i]]
         const h = pts[i].h ? undefined : [(nx.p[0] - pr.p[0]) / 4 || 20, (nx.p[1] - pr.p[1]) / 4]
-        return onChange({ ...page, paths: page.paths.map((pa) => (pa.id === selected ? { ...pa, pts: pts.map((q, n) => (n !== i ? q : { p: q.p, ...(h && { h }) })) } : pa)) })
+        return onChange({ ...page, paths: page.paths.map((pa) => (pa.id === selected ? { ...pa, pts: pts.map((q, n) => (n !== i ? q : { ...q, h })) } : pa)) })
       }
       if (els.some((el) => el.closest?.('[data-move]')?.dataset.move === `path:${byId(selected).i}`)) { // the path itself: add an anchor there
         const { i, p } = nearest(sp, point(e))
@@ -372,10 +394,15 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   useEffect(() => {
     const onKey = (e) => {
       const it = byId(selected)
+      if (e.key === 'Delete' && tool === 'move' && group.length && !pending && !e.target.closest?.('input,textarea')) {
+        const gone = dangling(links, group), keep = (x) => !gone.has(x.id)
+        onChange({ ...page, strokes: page.strokes.filter(keep), texts: page.texts.filter(keep), shapes: page.shapes.filter(keep), stickers: page.stickers.filter(keep), paths: page.paths.filter(keep), links: links.filter(keep) })
+        return setGroup([])
+      }
       if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
       if (ptSel != null && it.kind === 'path' && page.paths[it.i].pts.length > 2) { // Delete on an anchor removes just that anchor
-        onChange({ ...page, paths: page.paths.map((pa, n) => (n === it.i ? { ...pa, pts: pa.pts.filter((_, k) => k !== ptSel) } : pa)) })
+        onChange({ ...page, paths: page.paths.map((pa, n) => (n === it.i ? { ...pa, pts: pa.pts.filter((_, k) => k !== ptSel).map((q, k) => (k === ptSel && pa.pts[ptSel].m ? { ...q, m: true, c: pa.pts[ptSel].c } : q)) } : pa)) })
         return setPtSel(null)
       }
       onChange(it.kind === 'link' ? { ...page, links: links.filter((l) => !dangling(links, [selected]).has(l.id)) } : without(`${it.kind}s`, it.i))
@@ -388,8 +415,16 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   useEffect(() => {
     const it = tool === 'move' && byId(selected)
     const edit = (patch) => { const l = `${it.kind}s`; onChange({ ...page, [l]: page[l].map((x) => (x.id === selected ? { ...x, ...patch } : x)) }) }
-    onSelect?.(it ? { kind: it.kind, it: page[`${it.kind}s`][it.i], edit } : null)
-  }, [selected, page, tool])
+    const mine = group.length ? group : selected ? [selected] : []
+    const ps = page.paths.filter((pa) => mine.includes(pa.id))
+    const hit = gs.filter((g) => g.ids.some((i) => mine.includes(i)))
+    const acts = tool === 'move' && {
+      merge: ps.length > 1 && (() => { onChange(join(page, ps)); setGroup([]); setSelected(ps[0].id) }),
+      group: mine.length > 1 && (() => onChange({ ...page, groups: [...gs.filter((g) => !hit.includes(g)), { id: uid(), ids: mine }] })),
+      ungroup: hit.length > 0 && (() => onChange({ ...page, groups: gs.filter((g) => !hit.includes(g)) })),
+    }
+    onSelect?.(acts ? { ...(it && { kind: it.kind, it: page[`${it.kind}s`][it.i], edit }), acts } : null)
+  }, [selected, group, page, tool])
   // Checklist stickers: ticking a box rewrites that line's "[ ] "/"[x] " prefix.
   const toggleLine = (id, n) => onChange({ ...page, stickers: page.stickers.map((st) => st.id !== id ? st : { ...st, text: st.text.split('\n').map((l, k) => k !== n ? l : /^\[x\] /i.test(l) ? l.replace(/^\[x\] /i, '[ ] ') : /^\[ \] /.test(l) ? l.replace('[ ] ', '[x] ') : `[x] ${l}`).join('\n') }) })
   const erase = (kind, i) => tool === 'erase' && onChange(without(kind, i))
@@ -458,6 +493,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             </foreignObject>
           ))}
           {tool === 'move' && !drag && hover !== selected && byId(hover) && (() => { const b = byId(hover).b; return <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeOpacity=".4" pointerEvents="none" /> })()}
+          {tool === 'move' && group.map((id) => byId(id) && <rect key={id} x={byId(id).b.x - 4} y={byId(id).b.y - 4} width={byId(id).b.w + 8} height={byId(id).b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="4 3" pointerEvents="none" />)}
+          {box && <rect x={Math.min(box.from[0], box.to[0])} y={Math.min(box.from[1], box.to[1])} width={Math.abs(box.to[0] - box.from[0])} height={Math.abs(box.to[1] - box.from[1])} fill="var(--gr-color-text-default)" fillOpacity=".06" stroke="var(--gr-color-text-default)" strokeDasharray="4 3" pointerEvents="none" />}
           {tool === 'move' && byId(selected) && (() => {
             const { b, kind } = byId(selected), hs = 9 / zoom
             return (
@@ -561,6 +598,9 @@ const ICONS = {
   radius: 'M4 20V10a6 6 0 0 1 6-6h10',
   align: 'M3 5h18M3 10h18M3 15h18M3 20h18',
   pen: 'M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18zM2 2l7.6 7.6M11 11m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0',
+  group: 'M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h4v4M6.5 10v4h4',
+  ungroup: 'M3 3h7v7H3zM14 14h7v7h-7z',
+  merge: 'M8 8m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M16 16m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
@@ -679,6 +719,11 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
             ))}
           </Fragment>
         ))}
+        <Separator />
+        {[['merge', 'Merge'], ['group', 'Group'], ['ungroup', 'Ungroup']].map(([a, label]) => (
+          <Toolbar.Button key={a} aria-label={tr(label)} title={tr(label)} disabled={!sel?.acts?.[a]} onClick={() => sel.acts[a]()}><Icon name={a} /></Toolbar.Button>
+        ))}
+        <Separator />
         <Toolbar.Button aria-label={tr('Undo')} title={`${tr('Undo')} (Ctrl+Z)`} disabled={!history.canUndo} onClick={history.undo}><Icon name="undo" /></Toolbar.Button>
         <Toolbar.Button aria-label={tr('Redo')} title={`${tr('Redo')} (Ctrl+Y)`} disabled={!history.canRedo} onClick={history.redo}><Icon name="redo" /></Toolbar.Button>
         <Toolbar.Button aria-label={tr('Grid')} title={tr('Grid')} aria-pressed={grid} style={grid ? PRESSED : undefined} onClick={() => setGrid(!grid)}><Icon name="grid" /></Toolbar.Button>

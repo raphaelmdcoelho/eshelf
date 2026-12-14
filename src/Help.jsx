@@ -4,7 +4,7 @@ const S = ({ title, children }) => <section style={{ marginBottom: 24 }}><h2>{t(
 
 const TOOLS = [
   ['Hand', 'Pan the canvas by dragging. The middle mouse button pans temporarily with any tool.'],
-  ['Move', 'Select, drag and resize items (corner handles). Double-click a text or sticker to edit it. Drag a link end to reattach it.'],
+  ['Move', 'Select, drag and resize items (corner handles). Shift+click items, or drag a box over empty canvas, to select several: they move and delete together. Double-click a text or sticker to edit it. Drag a link end to reattach it.'],
   ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
   ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with Move to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
   ['Shape', 'Rectangles, circles and triangles, with color, stroke type and border radius.'],
@@ -12,6 +12,8 @@ const TOOLS = [
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Move tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps).'],
+  ['Merge', 'Enabled when two or more paths are selected with Move: joins them into one path with several subpaths.'],
+  ['Group', 'Enabled when two or more items (of any kind) are selected with Move: they then select and move together. Ungroup, enabled when the selection holds a group, undoes it.'],
   ['Eraser', 'Click an item to remove it whole.'],
   ['Rubber', 'Rub over a stroke to erase only the parts under the cursor; pick its size (5, 10, 20 or 40 px).'],
 ]
