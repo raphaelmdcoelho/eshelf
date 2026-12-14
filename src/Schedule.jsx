@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Badge } from '@grass-ds/react/badge'
 import { Button } from '@grass-ds/react/button'
 import { TextField } from '@grass-ds/react/text-field'
 import { t, getLang } from './i18n.js'
@@ -97,7 +98,8 @@ export default function Schedule() {
                 <li key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
                   <input type="checkbox" aria-label={t('Done')} checked={!!r.done} onChange={(e) => run(api(`/api/reviews/${r.id}`, 'PATCH', { done: e.target.checked }))} />
                   <span style={{ flex: 1, textDecoration: r.done ? 'line-through' : 'none', color: !r.done && r.date < today() ? 'var(--gr-color-text-danger, crimson)' : 'inherit' }}>
-                    <b>{show(r.date)}</b> — {r.title} <small>({t(r.target === 'note' ? 'Note' : 'Page')})</small>
+                    <b>{show(r.date)}</b> — {r.title} <Badge>{t(r.target === 'note' ? 'Note' : 'Page')}</Badge>{' '}
+                    {r.done ? <Badge variant="success">{t('Done')}</Badge> : r.date < today() ? <Badge variant="danger">{t('Overdue')}</Badge> : r.date === today() ? <Badge variant="warning">{t('Today')}</Badge> : null}
                   </span>
                   <Button type="button" variant="secondary" aria-label={t('Remove review')} onClick={() => run(api(`/api/reviews/${r.id}`, 'DELETE'))}>×</Button>
                 </li>
