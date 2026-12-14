@@ -11,7 +11,7 @@
 	}
 }
 
-# Frozen snapshot (v1-frozen) running as its own stack.
-{$FROZEN_DOMAIN:frozen.invalid} {
+# Frozen snapshot (v1-frozen) running as its own stack, on its own port.
+:8080 {
 	reverse_proxy frozen-web:80
 }

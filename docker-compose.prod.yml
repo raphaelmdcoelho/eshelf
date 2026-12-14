@@ -8,10 +8,9 @@ services:
   web:
     image: ghcr.io/raphaelmdcoelho/eshelf-web:latest
     restart: unless-stopped
-    ports: ["80:80", "443:443"]
+    ports: ["80:80", "443:443", "8080:8080"]
     environment:
       DOMAIN: ${DOMAIN:-:80}
-      FROZEN_DOMAIN: ${FROZEN_DOMAIN:-frozen.${DOMAIN:-invalid}}
     volumes:
       - caddy:/data
     networks: [default, edge] # edge reaches the frozen stack (docker-compose.frozen.yml)
