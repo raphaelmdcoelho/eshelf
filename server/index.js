@@ -52,17 +52,48 @@ db.exec(`CREATE TABLE IF NOT EXISTS pages (
   title TEXT NOT NULL,
   content TEXT NOT NULL DEFAULT '{}'
 )`)
+// Binders and pages predate created_at; ALTER can't default to CURRENT_TIMESTAMP, so backfill existing rows with now.
+for (const tbl of ['binders', 'pages']) {
+  if (!db.prepare(`PRAGMA table_info(${tbl})`).all().some((c) => c.name === 'created_at')) {
+    db.exec(`ALTER TABLE ${tbl} ADD COLUMN created_at TEXT`)
+    db.exec(`UPDATE ${tbl} SET created_at = datetime('now')`)
+  }
+}
 const listPages = db.prepare('SELECT id, title FROM pages ORDER BY id DESC')
 const getPage = db.prepare('SELECT id, title, content FROM pages WHERE id = ?')
-const insertPage = db.prepare('INSERT INTO pages (title, content) VALUES (?, ?)')
+const insertPage = db.prepare("INSERT INTO pages (title, content, created_at) VALUES (?, ?, datetime('now'))")
 const updatePage = db.prepare('UPDATE pages SET title = ?, content = ? WHERE id = ?')
 const deletePage = db.prepare('DELETE FROM pages WHERE id = ?')
 const listAllNotes = db.prepare('SELECT n.id, n.title, b.title AS binder FROM notes n JOIN binders b ON b.id = n.binder_id ORDER BY b.id DESC, n.id DESC')
 
+// Review schedule: one row per date to review a note or page; routines are reusable "every N days, M times" templates.
+db.exec(`CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target TEXT NOT NULL,
+  target_id INTEGER NOT NULL,
+  date TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0
+)`)
+db.exec(`CREATE TABLE IF NOT EXISTS routines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  every_days INTEGER NOT NULL,
+  times INTEGER NOT NULL
+)`)
+// Inner joins hide reviews whose note/page was deleted.
+const listReviews = db.prepare(`SELECT r.id, r.target, r.target_id AS targetId, r.date, r.done, COALESCE(n.title, p.title) AS title FROM reviews r
+  LEFT JOIN notes n ON r.target = 'note' AND n.id = r.target_id LEFT JOIN pages p ON r.target = 'page' AND p.id = r.target_id
+  WHERE COALESCE(n.id, p.id) IS NOT NULL ORDER BY r.date, r.id`)
+const insertReview = db.prepare('INSERT INTO reviews (target, target_id, date) VALUES (?, ?, ?)')
+const targetExists = { note: db.prepare('SELECT 1 FROM notes WHERE id = ?'), page: db.prepare('SELECT 1 FROM pages WHERE id = ?') }
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const listRoutines = db.prepare('SELECT id, title, every_days AS everyDays, times FROM routines ORDER BY id DESC')
+const insertRoutine = db.prepare('INSERT INTO routines (title, every_days, times) VALUES (?, ?, ?)')
+
 const COLORS = ['default', 'red', 'yellow', 'green', 'blue', 'purple']
 const listNotes = db.prepare('SELECT id, title, body, color, created_at FROM notes WHERE binder_id = ? ORDER BY id DESC')
 const listBinders = db.prepare('SELECT id, title, color FROM binders ORDER BY id DESC')
-const insertBinder = db.prepare('INSERT INTO binders (title, color) VALUES (?, ?)')
+const insertBinder = db.prepare("INSERT INTO binders (title, color, created_at) VALUES (?, ?, datetime('now'))")
 const updateBinder = db.prepare('UPDATE binders SET title = COALESCE(?, title), color = COALESCE(?, color) WHERE id = ?')
 const deleteBinder = db.prepare('DELETE FROM binders WHERE id = ?')
 const deleteBinderNotes = db.prepare('DELETE FROM notes WHERE binder_id = ?')
@@ -171,6 +202,45 @@ createServer((req, res) => {
   if (pg && req.method === 'DELETE') {
     if (!deletePage.run(Number(pg[1])).changes) return send(res, 404, { error: 'Not found' })
     return send(res, 200, { id: Number(pg[1]) })
+  }
+
+  if (req.method === 'GET' && req.url === '/api/activity') {
+    const q = (tbl) => db.prepare(`SELECT substr(created_at, 1, 7) AS month, COUNT(*) AS n FROM ${tbl} GROUP BY month`).all()
+    return send(res, 200, { binders: q('binders'), notes: q('notes'), pages: q('pages') })
+  }
+  if (req.method === 'GET' && req.url === '/api/reviews') return send(res, 200, listReviews.all())
+  if (req.method === 'POST' && req.url === '/api/reviews') {
+    return readJson(req, res, (b) => {
+      const ok = targetExists[b.target]?.get(b.targetId) && Array.isArray(b.dates) && b.dates.length > 0 && b.dates.length <= 100 && b.dates.every((d) => DATE.test(d))
+      if (!ok) return send(res, 400, { error: 'Invalid review' })
+      for (const d of b.dates) insertReview.run(b.target, b.targetId, d)
+      send(res, 201, { count: b.dates.length })
+    })
+  }
+  const rev = req.url.match(/^\/api\/reviews\/(\d+)$/)
+  if (rev && req.method === 'DELETE') {
+    db.prepare('DELETE FROM reviews WHERE id = ?').run(Number(rev[1]))
+    return send(res, 200, { id: Number(rev[1]) })
+  }
+  if (rev && req.method === 'PATCH') {
+    return readJson(req, res, (b) => {
+      if (typeof b.done !== 'boolean') return send(res, 400, { error: 'Invalid review' })
+      if (!db.prepare('UPDATE reviews SET done = ? WHERE id = ?').run(+b.done, Number(rev[1])).changes) return send(res, 404, { error: 'Not found' })
+      send(res, 200, { id: Number(rev[1]) })
+    })
+  }
+  if (req.method === 'GET' && req.url === '/api/routines') return send(res, 200, listRoutines.all())
+  if (req.method === 'POST' && req.url === '/api/routines') {
+    return readJson(req, res, (b) => {
+      const int = (n, max) => Number.isInteger(n) && n >= 1 && n <= max
+      if (!validTitle(b) || !int(b.everyDays, 365) || !int(b.times, 100)) return send(res, 400, { error: 'Invalid routine' })
+      send(res, 201, { id: Number(insertRoutine.run(b.title.trim(), b.everyDays, b.times).lastInsertRowid) })
+    })
+  }
+  const rou = req.url.match(/^\/api\/routines\/(\d+)$/)
+  if (rou && req.method === 'DELETE') {
+    db.prepare('DELETE FROM routines WHERE id = ?').run(Number(rou[1]))
+    return send(res, 200, { id: Number(rou[1]) })
   }
 
   const list = req.method === 'GET' && req.url.match(/^\/api\/notes\?binder=(\d+)$/)

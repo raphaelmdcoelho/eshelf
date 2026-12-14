@@ -1,6 +1,8 @@
 // Strings are keyed by their English text; a missing pt-BR entry falls back to English.
 const PT = {
   'EShelf home': 'Início do EShelf', Menu: 'Menu', Configuration: 'Configuração', Help: 'Ajuda', Dark: 'Escuro', Light: 'Claro',
+  'Could not load activity.': 'Não foi possível carregar a atividade.', 'Loading activity…': 'Carregando atividade…',
+  'The Activity tab shows a bar chart of how many binders, notes and pages you created in each of the last 12 months.': 'A aba Atividade mostra um gráfico de barras com quantos fichários, notas e páginas você criou em cada um dos últimos 12 meses.',
   Binded: 'Em fichários', Unbinded: 'Avulsas', Schedule: 'Agenda',  Activity: 'Atividade', Binders: 'Fichários', Pages: 'Páginas', Home: 'Início',
   'Add new note': 'Nova nota', 'Your digital bookshelf.': 'Sua estante digital.',
   'Could not load binders.': 'Não foi possível carregar os fichários.', 'Something went wrong, please try again.': 'Algo deu errado, tente novamente.',
@@ -19,6 +21,12 @@ const PT = {
   'Saved.': 'Salvo.', 'Could not save.': 'Não foi possível salvar.', 'Could not add to note.': 'Não foi possível adicionar à nota.',
   'Page name': 'Nome da página', 'Add to note': 'Adicionar à nota', Add: 'Adicionar', Note: 'Nota', Page: 'Página',
   'No notes yet. Create one in a binder first.': 'Nenhuma nota ainda. Crie uma em um fichário primeiro.',
+  'Could not load the schedule.': 'Não foi possível carregar a agenda.', 'Schedule a review': 'Agendar revisão', 'Note or page': 'Nota ou página', 'Select…': 'Selecione…',
+  'Schedule type': 'Tipo de agendamento', 'Pick dates': 'Escolher datas', 'Recurring schedule': 'Agenda recorrente', 'Recurring schedules': 'Agendas recorrentes',
+  'Review date': 'Data da revisão', 'Remove date': 'Remover data', 'Add date': 'Adicionar data', every: 'a cada', days: 'dias', 'Start date': 'Data de início',
+  'Delete recurring schedule': 'Excluir agenda recorrente', 'No recurring schedules yet.': 'Nenhuma agenda recorrente ainda.', Name: 'Nome', 'Every (days)': 'A cada (dias)', Times: 'Vezes',
+  'Upcoming reviews': 'Próximas revisões', 'Loading…': 'Carregando…', 'No reviews scheduled yet.': 'Nenhuma revisão agendada ainda.', Done: 'Feito', 'Remove review': 'Remover revisão',
+  'Back to calendar': 'Voltar ao calendário', 'Previous month': 'Mês anterior', 'Next month': 'Próximo mês',
   // editor
   Notes: 'Notas', 'New note': 'Nova nota', 'Note name': 'Nome da nota', 'Item name': 'Nome do item', 'Item Name': 'Nome do item', 'Click to rename': 'Clique para renomear',
   'Add item': 'Adicionar item', 'Item information': 'Informações do item', Save: 'Salvar', Summary: 'Sumário', page: 'página', pages: 'páginas',
@@ -60,6 +68,7 @@ const PT = {
   'Click a note or sheet name to rename it. Changes are saved automatically.': 'Clique no nome de uma nota ou folha para renomeá-la. As alterações são salvas automaticamente.',
   'Pick the theme (light or dark) under': 'Escolha o tema (claro ou escuro) em', 'in the ☰ menu.': 'no menu ☰.',
   'Navigate:': 'Navegar:', 'Create:': 'Criar:', 'Erase:': 'Apagar:', 'Canvas options:': 'Opções da tela:', 'Item options': 'Opções de item',
+  'The Schedule tab shows a month calendar of your reviews; press Schedule a review, pick a note or page and give the dates to review it (for example 15/12, 20/12 and 31/12), or apply a recurring schedule (every N days, M times) from a start date. Tick a review when done; overdue ones show in red.': 'Na aba Agenda, o calendário mensal mostra as revisões; use Agendar revisão e escolha uma nota ou página e informe as datas de revisão (por exemplo 15/12, 20/12 e 31/12), ou aplique uma agenda recorrente (a cada N dias, M vezes) a partir de uma data de início. Marque a revisão como feita; as atrasadas aparecem em vermelho.',
   '(color, weight, stroke type, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.': '(cor, espessura, tipo de traço, suavidade, forma, raio, alinhamento, setas) aparecem na barra de ferramentas somente quando a ferramenta ou seleção atual as aceita.',
 }
 let lang = localStorage.getItem('lang') ?? (navigator.language?.toLowerCase().startsWith('pt') ? 'pt-BR' : 'en')

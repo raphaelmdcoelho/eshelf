@@ -7,6 +7,8 @@ import NotesList from './NotesList.jsx'
 import PagesList from './PagesList.jsx'
 import PageEditor from './PageEditor.jsx'
 import NoteEditor from './NoteEditor.jsx'
+import Activity from './Activity.jsx'
+import Schedule from './Schedule.jsx'
 import Help from './Help.jsx'
 import { t, getLang, setLang } from './i18n.js'
 
@@ -102,8 +104,8 @@ export default function App() {
                 </Breadcrumb>
                 <PagesList onOpen={setPageEditing} />
               </Tabs.Panel>
-              <Tabs.Panel value="schedule" />
-              <Tabs.Panel value="activity" />
+              <Tabs.Panel value="schedule"><Schedule /></Tabs.Panel>
+              <Tabs.Panel value="activity"><Activity /></Tabs.Panel>
             </Tabs>
           </>
         ) : (
