@@ -64,7 +64,7 @@ export default function App() {
           )}
         </div>
       </nav>
-      <main style={{ padding: 16, paddingBottom: 64 }}>
+      <main style={{ padding: '8px 16px 64px' }}>
         {view === 'help' ? (
           <Help />
         ) : view === 'configuration' ? (
