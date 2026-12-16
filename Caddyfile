@@ -1,4 +1,5 @@
-# DOMAIN set -> automatic HTTPS for it; unset -> plain HTTP on any host/IP.
+# Serves the built app and proxies /api. In production DOMAIN is ":80" (plain HTTP inside the edge network); the shared Caddy
+# in rabb-reverse-proxy does HTTPS and the frozen snapshot on :8080.
 {$DOMAIN::80} {
 	encode gzip
 	handle /api/* {
@@ -9,9 +10,4 @@
 		try_files {path} /index.html
 		file_server
 	}
-}
-
-# Frozen snapshot (v1-frozen) running as its own stack, on its own port.
-:8080 {
-	reverse_proxy frozen-web:80
 }
