@@ -31,3 +31,19 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the Oxlint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+
+## Sign-in with Garmr
+
+Every `/api/*` route needs a session; people sign in through [Garmr](https://github.com/raphaelmdcoelho/garmr) (OpenID Connect, code flow with PKCE). Each person sees only what they own.
+
+Register EShelf as a Client App in Garmr (redirect URL `<PUBLIC_URL>/api/auth/callback`), give the people who may use it Access to it, then put this in `/opt/eshelf/.env` on the VPS (read by the `api` service, never committed):
+
+```sh
+PUBLIC_URL=https://rabb.com.br
+OIDC_ISSUER=https://auth.rabb.com.br/oidc
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+OWNER_EMAIL=you@example.com   # rows from before accounts go to this person's first sign-in
+```
+
+Without these settings sign-in answers 503 and nobody gets in. `npm test` runs the API tests (isolation between people, sessions, ownership of old data).

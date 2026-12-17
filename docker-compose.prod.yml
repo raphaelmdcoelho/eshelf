@@ -3,6 +3,8 @@ services:
   api:
     image: ghcr.io/raphaelmdcoelho/eshelf-api:latest
     restart: unless-stopped
+    # Kept on the VPS only, never in git: PUBLIC_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OWNER_EMAIL (see README).
+    env_file: .env
     volumes:
       - data:/data
 

@@ -5,9 +5,10 @@ import '@grass-ds/css/fonts.css'
 import '@grass-ds/css/grass.css'
 import './index.css'
 import App from './App.jsx'
+import Gate from './Gate.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <App />
+    <Gate>{(user) => <App user={user} />}</Gate>
   </StrictMode>,
 )
