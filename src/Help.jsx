@@ -25,6 +25,7 @@ const SECONDARY = [
   ['Smoothness', 'How much a freehand stroke is smoothed: angular, smooth, softer, very smooth or ultra smooth. Draw only.'],
   ['Shape', 'Rectangle, triangle or circle. Changes the selected shape with Move.'],
   ['Background color', 'Fills the selected shape (select with Move) with none, default, red, orange, green, blue or purple.'],
+  ['Text color', 'Color of the text inside the selected shape (select with Move): default, red, orange, green, blue or purple.'],
   ['Border radius', '0, 8, 16 or 32 px corners. Rectangles and triangles.'],
   ['Font and size', 'Pick a font (default, serif, mono, handwriting) and a size (12 to 48) for texts and the text inside shapes (select with Move).'],
   ['Text alignment', 'Left, center, right or justify, plus top, middle or bottom. Texts and the text inside shapes (select with Move).'],

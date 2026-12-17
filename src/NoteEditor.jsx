@@ -490,7 +490,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
             <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
-              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{sh.text}</div></div>
+              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, color: sh.textColor, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{sh.text}</div></div>
             </foreignObject>
           ))}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
@@ -554,7 +554,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                   return setPending({ list: 'shapes', ...sh, idx: next.i, text: sh.text ?? '', align: sh.align ?? 'center' })
                 }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align }}
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: pending.textColor ?? 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align }}
             />}
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
@@ -769,6 +769,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label={tr('Smoothness')} title={tr('Smoothness')}><Icon name="smooth" /></Toolbar.Button>}
         {moving && can.shape && <Toolbar.Button panel="shape" aria-label={tr('Shape')} title={tr('Shape')}><Icon name="shape" /></Toolbar.Button>}
         {moving && can.shape && <Toolbar.Button panel="fill" aria-label={tr('Background color')} title={tr('Background color')}><Icon name="fill" /></Toolbar.Button>}
+        {moving && can.shape && <Toolbar.Button panel="tcolor" aria-label={tr('Text color')} title={tr('Text color')}><Icon name="text" /></Toolbar.Button>}
         {can.radius && <Toolbar.Button panel="radius" aria-label={tr('Border radius')} title={tr('Border radius')}><Icon name="radius" /></Toolbar.Button>}
         {can.align && <Toolbar.Button panel="align" aria-label={tr('Text alignment')} title={tr('Text alignment')}><Icon name="align" /></Toolbar.Button>}
         {moving && can.align && <Toolbar.Button panel="font" aria-label={tr('Font')} title={tr('Font')}><Icon name="text" /></Toolbar.Button>}
@@ -856,6 +857,15 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
           <Toolbar.Button aria-pressed={!it.fill} style={{ aspectRatio: 'auto', padding: '0 12px', ...(!it.fill ? PRESSED : null) }} onClick={() => sel.edit({ fill: undefined })}>{tr('None')}</Toolbar.Button>
           {Object.entries(COLORS).map(([c, label]) => (
             <Toolbar.Button key={c} aria-label={tr(label)} title={tr(label)} aria-pressed={it.fill === c} style={it.fill === c ? PRESSED : undefined} onClick={() => sel.edit({ fill: c })}>
+              <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': c }} />
+            </Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {moving && can.shape && (
+        <Toolbar.Bar panel="tcolor" aria-label={tr('Text color options')}>
+          {Object.entries(COLORS).map(([c, label]) => (
+            <Toolbar.Button key={c} aria-label={tr(label)} title={tr(label)} aria-pressed={(it.textColor ?? 'currentColor') === c} style={(it.textColor ?? 'currentColor') === c ? PRESSED : undefined} onClick={() => sel.edit({ textColor: c === 'currentColor' ? undefined : c })}>
               <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': c }} />
             </Toolbar.Button>
           ))}

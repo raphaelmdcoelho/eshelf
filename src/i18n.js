@@ -40,6 +40,8 @@ const PT = {
   'Pick a font (default, serif, mono, handwriting) and a size (12 to 48) for texts and the text inside shapes (select with Move).': 'Escolha uma fonte (padrão, serifada, monoespaçada, manuscrita) e um tamanho (12 a 48) para textos e para o texto dentro das formas (selecione com Mover).', 'Font and size': 'Fonte e tamanho',
   'Background color': 'Cor de fundo', 'Background color options': 'Opções de cor de fundo',
   'Fills the selected shape (select with Move) with none, default, red, orange, green, blue or purple.': 'Preenche a forma selecionada (selecione com Mover) com nenhuma, padrão, vermelho, laranja, verde, azul ou roxo.',
+  'Text color': 'Cor do texto', 'Text color options': 'Opções de cor do texto',
+  'Color of the text inside the selected shape (select with Move): default, red, orange, green, blue or purple.': 'Cor do texto dentro da forma selecionada (selecione com Mover): padrão, vermelho, laranja, verde, azul ou roxo.',
   Font: 'Fonte', 'Font options': 'Opções de fonte', Serif: 'Serifada', Mono: 'Monoespaçada', Handwriting: 'Manuscrita',
   'Text alignment options': 'Opções de alinhamento', 'Shape options': 'Opções de forma', 'Border radius options': 'Opções de raio da borda',
   'Arrowhead options': 'Opções de seta', 'Stroke color options': 'Opções de cor do traço',
