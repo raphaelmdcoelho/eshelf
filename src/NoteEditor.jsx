@@ -546,15 +546,13 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               defaultValue={pending.text}
               onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : e.target.dataset.done || commitText(e.target.value))}
               onKeyDown={(e) => {
-                if (e.key === 'Tab' && pending.list === 'shapes') { // Tab again: save this text and edit the next shape linked from it
+                if (e.key === 'Tab' && pending.list === 'shapes') { // Tab again: save this text, add a linked copy of the shape and type in it
                   e.preventDefault()
-                  const next = links.map((l) => l.from === pending.id && byId(l.to)?.kind === 'shape' && byId(l.to)).find(Boolean)
-                  if (!next) return
                   e.target.dataset.done = 1
-                  commitText(e.target.value)
-                  const sh = page.shapes[next.i]
-                  setSelected(next.id)
-                  return setPending({ list: 'shapes', ...sh, idx: next.i, text: sh.text ?? '', align: sh.align ?? 'center' })
+                  const sh = page.shapes[pending.idx], { text: _, ...rest } = sh, id = uid(), copy = { ...rest, id, x: sh.x + sh.w + 60 }
+                  onChange({ ...page, shapes: [...page.shapes.map((s, i) => (i === pending.idx ? { ...s, text: e.target.value.trim() } : s)), copy], links: [...links, { id: uid(), from: sh.id, to: id, arrow: 'end' }] })
+                  setSelected(id)
+                  return setPending({ list: 'shapes', ...copy, idx: page.shapes.length, text: '', align: copy.align ?? 'center' })
                 }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
               style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: pending.textColor ?? 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align }}
