@@ -101,7 +101,7 @@ const rounded = (v, r = 0) => {
   return v.map((a, i) => { const p = toward(a, v[(i + v.length - 1) % v.length]), q = toward(a, v[(i + 1) % v.length]); return `${i ? 'L' : 'M'}${p} Q${a} ${q}` }).join('') + 'Z'
 }
 const ShapeMark = ({ s, hit }) => {
-  const p = { fill: hit ? 'transparent' : 'none', stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round', strokeDasharray: dashArray(s.dash, 3), filter: hit ? undefined : fx(s.dash) }
+  const p = { fill: hit ? 'transparent' : s.fill ?? 'none', fillOpacity: hit ? undefined : 0.3, stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round', strokeDasharray: dashArray(s.dash, 3), filter: hit ? undefined : fx(s.dash) }
   if (s.kind === 'circle') return <ellipse cx={s.x + s.w / 2} cy={s.y + s.h / 2} rx={s.w / 2} ry={s.h / 2} {...p} />
   if (s.kind === 'triangle') return <path d={rounded([[s.x + s.w / 2, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]], s.r)} {...p} />
   return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.r ?? 0, s.w / 2, s.h / 2)} {...p} />
@@ -612,6 +612,7 @@ const ICONS = {
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   clear: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   weight: 'M3 5h18M3 11h18M3 18h18',
+  fill: 'M4 4h16v16H4zM4 12L12 4M4 20L20 4M12 20l8-8',
   size: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
   dash: 'M3 12h3M10 12h4M18 12h3',
   smooth: 'M2 12c3-8 6-8 10 0s7 8 10 0',
@@ -767,6 +768,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         {tool === 'rub' && <Toolbar.Button panel="rub" aria-label={tr('Rubber size')} title={tr('Rubber size')}><Icon name="size" /></Toolbar.Button>}
         {tool === 'draw' && <Toolbar.Button panel="smooth" aria-label={tr('Smoothness')} title={tr('Smoothness')}><Icon name="smooth" /></Toolbar.Button>}
         {moving && can.shape && <Toolbar.Button panel="shape" aria-label={tr('Shape')} title={tr('Shape')}><Icon name="shape" /></Toolbar.Button>}
+        {moving && can.shape && <Toolbar.Button panel="fill" aria-label={tr('Background color')} title={tr('Background color')}><Icon name="fill" /></Toolbar.Button>}
         {can.radius && <Toolbar.Button panel="radius" aria-label={tr('Border radius')} title={tr('Border radius')}><Icon name="radius" /></Toolbar.Button>}
         {can.align && <Toolbar.Button panel="align" aria-label={tr('Text alignment')} title={tr('Text alignment')}><Icon name="align" /></Toolbar.Button>}
         {moving && can.align && <Toolbar.Button panel="font" aria-label={tr('Font')} title={tr('Font')}><Icon name="text" /></Toolbar.Button>}
@@ -846,6 +848,16 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         <Toolbar.Bar panel="radius" aria-label={tr('Border radius options')}>
           {RADII.map((r) => (
             <Toolbar.Button key={r} aria-pressed={rad === r} style={{ aspectRatio: 'auto', padding: '0 12px', ...(rad === r ? PRESSED : null) }} onClick={() => setRad(r)}>{r}px</Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {moving && can.shape && (
+        <Toolbar.Bar panel="fill" aria-label={tr('Background color options')}>
+          <Toolbar.Button aria-pressed={!it.fill} style={{ aspectRatio: 'auto', padding: '0 12px', ...(!it.fill ? PRESSED : null) }} onClick={() => sel.edit({ fill: undefined })}>{tr('None')}</Toolbar.Button>
+          {Object.entries(COLORS).map(([c, label]) => (
+            <Toolbar.Button key={c} aria-label={tr(label)} title={tr(label)} aria-pressed={it.fill === c} style={it.fill === c ? PRESSED : undefined} onClick={() => sel.edit({ fill: c })}>
+              <span className="gr-toolbar__swatch" style={{ '--gr-toolbar-swatch': c }} />
+            </Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}

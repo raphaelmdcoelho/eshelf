@@ -38,6 +38,8 @@ const PT = {
   Grid: 'Grade', Clear: 'Limpar', 'Stroke color': 'Cor do traço', 'Stroke weight': 'Espessura do traço', Smoothness: 'Suavidade', 'Rubber size': 'Tamanho do apagador', 'Rubber size options': 'Opções de tamanho do apagador', 'Stroke type': 'Tipo de traço', 'Stroke type options': 'Opções de tipo de traço', Solid: 'Contínuo', Dashed: 'Tracejado', Dotted: 'Pontilhado', Pencil: 'Lápis', 'Border radius': 'Raio da borda',
   'Text alignment': 'Alinhamento do texto', Arrowheads: 'Pontas de seta', 'Stroke weight options': 'Opções de espessura', 'Smoothness options': 'Opções de suavidade',
   'Pick a font (default, serif, mono, handwriting) and a size (12 to 48) for texts and the text inside shapes (select with Move).': 'Escolha uma fonte (padrão, serifada, monoespaçada, manuscrita) e um tamanho (12 a 48) para textos e para o texto dentro das formas (selecione com Mover).', 'Font and size': 'Fonte e tamanho',
+  'Background color': 'Cor de fundo', 'Background color options': 'Opções de cor de fundo',
+  'Fills the selected shape (select with Move) with none, default, red, orange, green, blue or purple.': 'Preenche a forma selecionada (selecione com Mover) com nenhuma, padrão, vermelho, laranja, verde, azul ou roxo.',
   Font: 'Fonte', 'Font options': 'Opções de fonte', Serif: 'Serifada', Mono: 'Monoespaçada', Handwriting: 'Manuscrita',
   'Text alignment options': 'Opções de alinhamento', 'Shape options': 'Opções de forma', 'Border radius options': 'Opções de raio da borda',
   'Arrowhead options': 'Opções de seta', 'Stroke color options': 'Opções de cor do traço',
