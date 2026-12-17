@@ -37,6 +37,8 @@ const PT = {
   Undo: 'Desfazer', Redo: 'Refazer', 'Undo / Redo': 'Desfazer / Refazer', 'Step back or forward through the edits made to the current page.': 'Volte ou avance nas edições feitas na página atual.', 'Ctrl+Z / Ctrl+Y': 'Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).': 'Desfazer / refazer (Ctrl+Shift+Z também refaz).',
   Grid: 'Grade', Clear: 'Limpar', 'Stroke color': 'Cor do traço', 'Stroke weight': 'Espessura do traço', Smoothness: 'Suavidade', 'Rubber size': 'Tamanho do apagador', 'Rubber size options': 'Opções de tamanho do apagador', 'Stroke type': 'Tipo de traço', 'Stroke type options': 'Opções de tipo de traço', Solid: 'Contínuo', Dashed: 'Tracejado', Dotted: 'Pontilhado', Pencil: 'Lápis', 'Border radius': 'Raio da borda',
   'Text alignment': 'Alinhamento do texto', Arrowheads: 'Pontas de seta', 'Stroke weight options': 'Opções de espessura', 'Smoothness options': 'Opções de suavidade',
+  'Pick a font (default, serif, mono, handwriting) and a size (12 to 48) for texts and the text inside shapes (select with Move).': 'Escolha uma fonte (padrão, serifada, monoespaçada, manuscrita) e um tamanho (12 a 48) para textos e para o texto dentro das formas (selecione com Mover).', 'Font and size': 'Fonte e tamanho',
+  Font: 'Fonte', 'Font options': 'Opções de fonte', Serif: 'Serifada', Mono: 'Monoespaçada', Handwriting: 'Manuscrita',
   'Text alignment options': 'Opções de alinhamento', 'Shape options': 'Opções de forma', 'Border radius options': 'Opções de raio da borda',
   'Arrowhead options': 'Opções de seta', 'Stroke color options': 'Opções de cor do traço',
   None: 'Nenhuma', End: 'Fim', Start: 'Início', Both: 'Ambas', Rectangle: 'Retângulo', Triangle: 'Triângulo', Circle: 'Círculo',

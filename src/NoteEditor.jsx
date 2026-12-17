@@ -387,7 +387,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     if (list === 'shapes') { onChange({ ...page, shapes: page.shapes.map((s, i) => (i === idx ? { ...s, text } : s)) }); return setPending(null) }
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
-      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align, valign: pending.valign }), ...(list === 'stickers' && { type: pending.type }) }] })
+      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size }), ...(list === 'stickers' && { type: pending.type }) }] })
       if (idx == null) onTool('move') // a newly created element hands over to the move tool
     }
     else if (idx != null) onChange(without(list, idx))
@@ -490,12 +490,12 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
             <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
-              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontSize: 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{sh.text}</div></div>
+              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{sh.text}</div></div>
             </foreignObject>
           ))}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontSize: 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', maxHeight: '100%', textAlign: t.align }}>{t.text}</div></div>
+              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontFamily: FONTS[t.font], fontSize: t.size ?? 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', maxHeight: '100%', textAlign: t.align }}>{t.text}</div></div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
@@ -554,7 +554,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                   return setPending({ list: 'shapes', ...sh, idx: next.i, text: sh.text ?? '', align: sh.align ?? 'center' })
                 }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontSize: 18 * zoom, textAlign: pending.align }}
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align }}
             />}
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
@@ -668,6 +668,8 @@ const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['pen',
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
 const VALIGNS = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } // vertical alignment -> flex justify
+const FONTS = { Default: 'inherit', Serif: 'Georgia, serif', Mono: 'ui-monospace, monospace', Handwriting: '"Comic Sans MS", cursive' }
+const SIZES = [12, 14, 18, 24, 32, 48]
 const ALIGNS = { left: 'Left', center: 'Center', right: 'Right', justify: 'Justify' }
 const PRESSED = { backgroundColor: 'var(--gr-toolbar-button-background-active)' }
 const Separator = () => <span role="separator" aria-orientation="vertical" style={{ alignSelf: 'stretch', borderLeft: '1px solid var(--gr-toolbar-border)' }} />
@@ -767,6 +769,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         {moving && can.shape && <Toolbar.Button panel="shape" aria-label={tr('Shape')} title={tr('Shape')}><Icon name="shape" /></Toolbar.Button>}
         {can.radius && <Toolbar.Button panel="radius" aria-label={tr('Border radius')} title={tr('Border radius')}><Icon name="radius" /></Toolbar.Button>}
         {can.align && <Toolbar.Button panel="align" aria-label={tr('Text alignment')} title={tr('Text alignment')}><Icon name="align" /></Toolbar.Button>}
+        {moving && can.align && <Toolbar.Button panel="font" aria-label={tr('Font')} title={tr('Font')}><Icon name="text" /></Toolbar.Button>}
         {vis('arrow') && <Toolbar.Button panel="arrow" aria-label={tr('Arrowheads')} title={tr('Arrowheads')}><Icon name="arrow" /></Toolbar.Button>}
       </Toolbar.Bar>
       {can.weight && (
@@ -818,6 +821,17 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
           <Separator />
           {Object.keys(VALIGNS).map((key) => (
             <Toolbar.Button key={key} aria-pressed={va === key} style={{ aspectRatio: 'auto', padding: '0 12px', ...(va === key ? PRESSED : null) }} onClick={() => sel.edit({ valign: key })}>{tr(key[0].toUpperCase() + key.slice(1))}</Toolbar.Button>
+          ))}
+        </Toolbar.Bar>
+      )}
+      {moving && can.align && (
+        <Toolbar.Bar panel="font" aria-label={tr('Font options')}>
+          {Object.keys(FONTS).map((key) => (
+            <Toolbar.Button key={key} aria-pressed={(it.font ?? 'Default') === key} style={{ aspectRatio: 'auto', padding: '0 12px', fontFamily: FONTS[key], ...((it.font ?? 'Default') === key ? PRESSED : null) }} onClick={() => sel.edit({ font: key })}>{tr(key)}</Toolbar.Button>
+          ))}
+          <Separator />
+          {SIZES.map((n) => (
+            <Toolbar.Button key={n} aria-label={`${n}px`} title={`${n}px`} aria-pressed={(it.size ?? 18) === n} style={{ aspectRatio: 'auto', padding: '0 12px', ...((it.size ?? 18) === n ? PRESSED : null) }} onClick={() => sel.edit({ size: n })}>{n}</Toolbar.Button>
           ))}
         </Toolbar.Bar>
       )}
