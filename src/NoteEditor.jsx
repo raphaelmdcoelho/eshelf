@@ -109,6 +109,13 @@ const ShapeMark = ({ s, hit }) => {
 // Page with the paths ps merged into the first one (see subs).
 const join = (page, ps) => ({ ...page, paths: page.paths.filter((pa) => !ps.slice(1).includes(pa)).map((pa) => (pa === ps[0] ? { ...pa, pts: [...pa.pts, ...ps.slice(1).flatMap((b) => b.pts.map((q, k) => (k ? q : { ...q, m: true, c: b.closed })))] } : pa)) })
 const uid = () => Math.random().toString(36).slice(2)
+// Copy of a shape for Tab: no text, placed to its right at the first row (same row, then below, above, ...) that no shape occupies.
+const branch = (shapes, sh) => {
+  const { text, ...rest } = sh, hit = (y) => shapes.some((o) => o.x < sh.x + sh.w * 2 + 60 && o.x + o.w > sh.x + sh.w + 60 && o.y < y + sh.h && o.y + o.h > y)
+  let k = 0, y = sh.y
+  while (hit(y)) { k++; y = sh.y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (sh.h + 30) }
+  return { ...rest, id: uid(), x: sh.x + sh.w + 60, y }
+}
 // Vector path: anchors { p: [x, y], h?: [dx, dy] }; h is the out handle and its mirror the in handle (no h = corner).
 const ctl = (a, b) => [a.p, a.h ? [a.p[0] + a.h[0], a.p[1] + a.h[1]] : a.p, b.h ? [b.p[0] - b.h[0], b.p[1] - b.h[1]] : b.p, b.p]
 // A merged path holds several subpaths: an anchor with m: true starts a new one, and its c says whether that subpath is closed.
@@ -404,9 +411,9 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       }
       if (e.key === 'Tab' && it?.kind === 'shape' && tool === 'move' && !pending && !e.target.closest?.('input,textarea')) { // Tab copies the selected shape (no text) to its right, linked by an arrow
         e.preventDefault()
-        const sh = page.shapes[it.i], { text, ...rest } = sh, id = uid()
-        onChange({ ...page, shapes: [...page.shapes, { ...rest, id, x: sh.x + sh.w + 60 }], links: [...links, { id: uid(), from: sh.id, to: id, arrow: 'end' }] })
-        return setSelected(id)
+        const sh = page.shapes[it.i], copy = branch(page.shapes, sh)
+        onChange({ ...page, shapes: [...page.shapes, copy], links: [...links, { id: uid(), from: sh.id, to: copy.id, arrow: 'end' }] })
+        return setSelected(copy.id)
       }
       if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
@@ -549,9 +556,9 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                 if (e.key === 'Tab' && pending.list === 'shapes') { // Tab again: save this text, add a linked copy of the shape and type in it
                   e.preventDefault()
                   e.target.dataset.done = 1
-                  const sh = page.shapes[pending.idx], { text: _, ...rest } = sh, id = uid(), copy = { ...rest, id, x: sh.x + sh.w + 60 }
-                  onChange({ ...page, shapes: [...page.shapes.map((s, i) => (i === pending.idx ? { ...s, text: e.target.value.trim() } : s)), copy], links: [...links, { id: uid(), from: sh.id, to: id, arrow: 'end' }] })
-                  setSelected(id)
+                  const sh = page.shapes[pending.idx], copy = branch(page.shapes, sh)
+                  onChange({ ...page, shapes: [...page.shapes.map((s, i) => (i === pending.idx ? { ...s, text: e.target.value.trim() } : s)), copy], links: [...links, { id: uid(), from: sh.id, to: copy.id, arrow: 'end' }] })
+                  setSelected(copy.id)
                   return setPending({ list: 'shapes', ...copy, idx: page.shapes.length, text: '', align: copy.align ?? 'center' })
                 }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
