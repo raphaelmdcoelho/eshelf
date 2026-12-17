@@ -52,7 +52,7 @@ export default function App({ user }) {
   return (
     <>
       <nav style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 16px', background: 'var(--gr-color-surface-raised)', width: '100vw', marginInline: 'calc(50% - 50vw)', boxSizing: 'border-box', borderBottom: '1px solid var(--gr-color-border-default)' }}>
-        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label={t('EShelf home')} onClick={(e) => { e.preventDefault(); setEditing(null); setPageEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 52, borderRadius: 4 }} /></a></h1>
+        <h1 style={{ margin: 0, lineHeight: 0 }}><a href="/" aria-label={t('EShelf home')} onClick={(e) => { e.preventDefault(); setEditing(null); setPageEditing(null); setBinder(null); setView('notes') }}><img src="/eshelf-less-colors-banner.png" alt="EShelf" style={{ display: 'block', height: 64, borderRadius: 4 }} /></a></h1>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', position: 'relative' }} data-menu>
           <Button variant="secondary" aria-label={t('Switch language')} title={t('Switch language')} onClick={() => { setLang(nextLang); setLangState(nextLang) }}>{lang === 'en' ? 'EN' : 'PT'}</Button>
           <Button variant="secondary" aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
