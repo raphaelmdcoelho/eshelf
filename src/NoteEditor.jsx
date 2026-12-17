@@ -369,6 +369,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     }
     const [kind, i] = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).find(Boolean) ?? []
     if ((kind === 'text' || kind === 'sticker') && !page[`${kind}s`][i].src) setPending({ list: `${kind}s`, ...page[`${kind}s`][i], idx: Number(i) })
+    else if (kind === 'shape') { const sh = page.shapes[i]; setPending({ list: 'shapes', ...sh, idx: Number(i), text: sh.text ?? '', align: sh.align ?? 'center' }) }
   }
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
@@ -401,9 +402,11 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         onChange({ ...page, strokes: page.strokes.filter(keep), texts: page.texts.filter(keep), shapes: page.shapes.filter(keep), stickers: page.stickers.filter(keep), paths: page.paths.filter(keep), links: links.filter(keep) })
         return setGroup([])
       }
-      if (e.key === 'Tab' && it?.kind === 'shape' && tool === 'move' && !pending && !e.target.closest?.('input,textarea')) { // Tab types inside the selected shape
+      if (e.key === 'Tab' && it?.kind === 'shape' && tool === 'move' && !pending && !e.target.closest?.('input,textarea')) { // Tab copies the selected shape (no text) to its right, linked by an arrow
         e.preventDefault()
-        return setPending({ list: 'shapes', ...page.shapes[it.i], idx: it.i, text: page.shapes[it.i].text ?? '', align: page.shapes[it.i].align ?? 'center' })
+        const sh = page.shapes[it.i], { text, ...rest } = sh, id = uid()
+        onChange({ ...page, shapes: [...page.shapes, { ...rest, id, x: sh.x + sh.w + 60 }], links: [...links, { id: uid(), from: sh.id, to: id, arrow: 'end' }] })
+        return setSelected(id)
       }
       if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
