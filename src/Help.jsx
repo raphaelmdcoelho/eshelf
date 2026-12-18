@@ -44,6 +44,7 @@ const KEYS = [
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).'],
   ['Delete', 'Delete the selected item (Move tool).'],
   ['Tab', 'Copy the selected shape, without text, linked to the copy by an arrow (Move tool).'],
+  ['Ctrl+B / Ctrl+I', 'While typing in a text or shape, make the selected words bold / italic (the B and I buttons above the box do the same; press again to undo).'],
   ['Double-click', 'Edit a text or sticker (Move tool).'],
   ['Middle mouse + drag', 'Pan the canvas with any tool.'],
   ['Enter', 'Confirm a rename.'],

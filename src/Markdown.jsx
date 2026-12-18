@@ -3,7 +3,7 @@
 // shortcut: no nested lists, tables or images, upgrade to react-markdown if stickers need them.
 const SPECIAL = /^(```|#{1,3} |\s*(?:[-*]|\d+\.) |> )/
 
-const inline = (t) =>
+export const inline = (t) =>
   t.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g).map((p, i) => {
     if (/^`[^`]+`$/.test(p)) return <code key={i}>{p.slice(1, -1)}</code>
     if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={i}>{p.slice(2, -2)}</strong>

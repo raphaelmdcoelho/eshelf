@@ -4,7 +4,7 @@ import { Toolbar } from '@grass-ds/react/toolbar'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
-import { Markdown } from './Markdown.jsx'
+import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
@@ -500,12 +500,12 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
             <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
-              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, color: sh.textColor, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{sh.text}</div></div>
+              <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, color: sh.textColor, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{inline(sh.text)}</div></div>
             </foreignObject>
           ))}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
             <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontFamily: FONTS[t.font], fontSize: t.size ?? 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', maxHeight: '100%', textAlign: t.align }}>{t.text}</div></div>
+              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontFamily: FONTS[t.font], fontSize: t.size ?? 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', maxHeight: '100%', textAlign: t.align }}>{inline(t.text)}</div></div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
@@ -544,6 +544,13 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         </svg>
         {pending && (
           <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? color : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
+            {pending.list !== 'stickers' && (
+              <div style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 4, display: 'flex', gap: 4 }}>
+                {[['**', 'B', tr('Bold'), { fontWeight: 700 }], ['*', 'I', tr('Italic'), { fontStyle: 'italic' }]].map(([m, l, title, st]) => (
+                  <button key={m} type="button" title={title} aria-label={title} style={{ width: 28, height: 28, ...st }} onMouseDown={(e) => { e.preventDefault(); wrapSel(e.target.closest('div').parentElement.querySelector('textarea'), m) }}>{l}</button>
+                ))}
+              </div>
+            )}
             {pending.list === 'stickers' && pending.type === 'checklist' ? (
               <ChecklistEditor text={pending.text} size={14 * zoom} onCommit={commitText} onCancel={() => setPending(null)} />
             ) : <textarea
@@ -561,6 +568,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                   setSelected(copy.id)
                   return setPending({ list: 'shapes', ...copy, idx: page.shapes.length, text: '', align: copy.align ?? 'center' })
                 }
+                if ((e.ctrlKey || e.metaKey) && 'bi'.includes(e.key.toLowerCase()) && pending.list !== 'stickers') { e.preventDefault(); wrapSel(e.target, e.key.toLowerCase() === 'b' ? '**' : '*') }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
               style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: pending.textColor ?? 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align }}
             />}
@@ -636,6 +644,14 @@ const ICONS = {
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
+// Bold/italic on the textarea selection: wrap it in ** or *; if already wrapped, unwrap it.
+const wrapSel = (ta, m) => {
+  const { selectionStart: a, selectionEnd: b, value: v } = ta
+  if (a === b) return
+  if (v.slice(a - m.length, a) === m && v.slice(b, b + m.length) === m && !(m === '*' && (v[a - 2] === '*' || v[b + 1] === '*'))) {
+    ta.setRangeText(v.slice(a, b), a - m.length, b + m.length, 'select')
+  } else ta.setRangeText(m + v.slice(a, b) + m, a, b, 'select')
+}
 const STICKER_TYPES = { markdown: 'Markdown', checklist: 'Checklist', text: 'Text' }
 const stickerBody = (t, toggle) => t.type === 'checklist'
   ? t.text.split('\n').map((l, n) => l.trim() && { l, n }).filter(Boolean).map(({ l, n }) => (
