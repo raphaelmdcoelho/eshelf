@@ -145,7 +145,8 @@ export const server = createServer((req, res) => {
   // Drop connections that stay open too long instead of leaving them stuck.
   req.setTimeout(10_000, () => req.destroy())
 
-  if (req.method !== 'GET' && OWN_ORIGIN && req.headers.origin !== OWN_ORIGIN) return send(res, 403, { error: 'Cross-origin request refused' })
+  // Garmr's server-to-server logout notice has no Origin; it authenticates with client credentials instead.
+  if (req.method !== 'GET' && OWN_ORIGIN && req.headers.origin !== OWN_ORIGIN && req.url !== '/api/auth/backchannel-logout') return send(res, 403, { error: 'Cross-origin request refused' })
   const uid = auth.userId(req)
   if (req.url.startsWith('/api/auth/')) return handleAuth(req, res, uid)
   if (!uid) return send(res, 401, { error: 'Sign in required' })

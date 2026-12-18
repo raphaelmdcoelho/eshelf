@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 // One process per test file, so the module-level server can be pointed at a throwaway database through the environment.
 const dbFile = join(mkdtempSync(join(tmpdir(), 'eshelf-')), 'eshelf.db')
-Object.assign(process.env, { DB_FILE: dbFile, PORT: '0', OWNER_EMAIL: 'owner@example.com', PUBLIC_URL: 'https://shelf.example.com' })
+Object.assign(process.env, { DB_FILE: dbFile, PORT: '0', OWNER_EMAIL: 'owner@example.com', PUBLIC_URL: 'https://shelf.example.com', OIDC_ISSUER: 'https://auth.example.com/oidc', OIDC_CLIENT_ID: 'eshelf-id', OIDC_CLIENT_SECRET: 'eshelf-secret' })
 const { server, auth } = await import('../server/index.js')
 if (!server.listening) await once(server, 'listening')
 after(() => server.close())
@@ -95,4 +95,23 @@ test('writes from another site are refused, and signing out ends the session', a
 
   auth.signOut({ headers: { cookie: `eshelf_session=${token}` } })
   assert.equal((await fetch(base + '/api/binders', { headers: { cookie: `eshelf_session=${token}` } })).status, 401)
+})
+
+test('Garmr reporting a sign-out ends that person\'s sessions, and only for Garmr', async () => {
+  const dave = person('dave')
+  const dave2 = person('dave') // a second device
+  const erin = person('erin')
+  const notice = (authorization, sub = 'dave') => fetch(base + '/api/auth/backchannel-logout', { method: 'POST', headers: { authorization, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ sub }) }) // no Origin, like Garmr
+  const status = async (token) => (await fetch(base + '/api/binders', { headers: { cookie: `eshelf_session=${token}` } })).status
+
+  for (const bad of ['', 'Basic bm9wZTpub3Bl']) assert.equal((await notice(bad)).status, 401)
+  assert.equal(await status(dave), 200)
+
+  const good = `Basic ${Buffer.from('eshelf-id:eshelf-secret').toString('base64')}`
+  assert.equal((await notice(good, '')).status, 400)
+  assert.equal((await notice(good)).status, 204)
+
+  assert.equal(await status(dave), 401)
+  assert.equal(await status(dave2), 401)
+  assert.equal(await status(erin), 200)
 })

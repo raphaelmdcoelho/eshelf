@@ -58,6 +58,7 @@ export default function App({ user }) {
           <Button variant="secondary" aria-label={t('Menu')} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>☰</Button>
           {menuOpen && (
             <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4, padding: 8, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
+              <div style={{ padding: '4px 8px', opacity: 0.7 }} title={user.email}>{user.name || user.email}</div>
               <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Configuration')}</a>
               <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('help') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Help')}</a>
               <a href="#" role="menuitem" onClick={async (e) => { e.preventDefault(); const res = await fetch('/api/auth/logout', { method: 'POST' }); window.location.href = (await res.json()).redirect }} style={{ padding: '4px 8px', color: 'inherit' }} title={user.email}>{t('Sign out')}</a>

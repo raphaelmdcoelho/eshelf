@@ -36,6 +36,10 @@ export function createAuth(db, ownerEmail) {
       const token = cookieToken(req)
       if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash(token))
     },
+    /** Ends every session of the person with this identity-provider id (Garmr reports they signed out there). */
+    signOutEveryone(sub) {
+      db.prepare('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE sub = ?)').run(sub)
+    },
     user: (id) => db.prepare('SELECT email, name FROM users WHERE id = ?').get(id),
   }
 }

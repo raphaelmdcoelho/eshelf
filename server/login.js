@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import * as oidc from 'openid-client'
 import { SESSION_COOKIE } from './auth.js'
 
@@ -58,6 +58,20 @@ export function createLogin({ auth, send, env = process.env }) {
     res.end()
   }
 
+  // Garmr calls this when someone signs out there. It proves itself with EShelf's own client credentials, not a cookie.
+  async function backchannelLogout(req, res) {
+    const digest = (s) => createHash('sha256').update(s).digest()
+    const expected = `Basic ${Buffer.from(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`).toString('base64')}`
+    if (!timingSafeEqual(digest(expected), digest(req.headers.authorization ?? ''))) return fail(res, 401, 'Unauthorized')
+    let body = ''
+    for await (const chunk of req) if ((body += chunk).length > 1024) return fail(res, 413, 'Too large')
+    const sub = new URLSearchParams(body).get('sub')
+    if (!sub) return fail(res, 400, 'sub is required')
+    auth.signOutEveryone(sub)
+    res.writeHead(204)
+    res.end()
+  }
+
   /** Answers /api/auth/*; `uid` is the signed-in person, if any. */
   return async (req, res, uid) => {
     const path = req.url.split('?')[0]
@@ -70,6 +84,7 @@ export function createLogin({ auth, send, env = process.env }) {
         return res.end(JSON.stringify({ redirect: configured ? new URL('/', OIDC_ISSUER).href : '/' }))
       }
       if (!configured) return fail(res, 503, 'Sign-in is not configured')
+      if (path === '/api/auth/backchannel-logout' && req.method === 'POST') return await backchannelLogout(req, res)
       if (path === '/api/auth/login' && req.method === 'GET') return await login(req, res)
       if (path === '/api/auth/callback' && req.method === 'GET') return await callback(req, res)
       return fail(res, 404, 'Not found')
