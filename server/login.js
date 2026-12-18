@@ -79,9 +79,9 @@ export function createLogin({ auth, send, env = process.env }) {
       if (path === '/api/auth/me' && req.method === 'GET') return uid ? send(res, 200, auth.user(uid)) : fail(res, 401, 'Sign in required')
       if (path === '/api/auth/logout' && req.method === 'POST') {
         auth.signOut(req)
-        // Garmr keeps its own session, so after leaving EShelf the person goes to Garmr, where they can sign out there too.
+        // Leaving EShelf also ends the Garmr session (without telling other apps), so EShelf needs a real sign-in next time.
         res.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': cookie(SESSION_COOKIE, '', 0) })
-        return res.end(JSON.stringify({ redirect: configured ? new URL('/', OIDC_ISSUER).href : '/' }))
+        return res.end(JSON.stringify({ redirect: configured ? new URL('/logout', OIDC_ISSUER).href : '/' }))
       }
       if (!configured) return fail(res, 503, 'Sign-in is not configured')
       if (path === '/api/auth/backchannel-logout' && req.method === 'POST') return await backchannelLogout(req, res)

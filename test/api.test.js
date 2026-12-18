@@ -115,3 +115,9 @@ test('Garmr reporting a sign-out ends that person\'s sessions, and only for Garm
   assert.equal(await status(dave2), 401)
   assert.equal(await status(erin), 200)
 })
+
+test('signing out sends the person to Garmr\'s logout, so the next visit needs a real sign-in', async () => {
+  const res = await fetch(base + '/api/auth/logout', { method: 'POST', headers: { cookie: `eshelf_session=${person('frank')}`, origin: 'https://shelf.example.com' } })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { redirect: 'https://auth.example.com/logout' })
+})
