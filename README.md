@@ -39,7 +39,7 @@ Every `/api/*` route needs a session; people sign in through [Garmr](https://git
 Register EShelf as a Client App in Garmr (redirect URL `<PUBLIC_URL>/api/auth/callback`), give the people who may use it Access to it, then put this in `/opt/eshelf/.env` on the VPS (read by the `api` service, never committed):
 
 ```sh
-PUBLIC_URL=https://rabb.com.br
+PUBLIC_URL=https://eshelf.rabb.com.br
 OIDC_ISSUER=https://auth.rabb.com.br/oidc
 OIDC_CLIENT_ID=...
 OIDC_CLIENT_SECRET=...
