@@ -313,7 +313,7 @@ export const server = createServer((req, res) => {
         const { color, tags } = JSON.parse(raw)
         // Either field may be sent alone: recolor or retag.
         if ((color === undefined && tags === undefined) || (color !== undefined && !COLORS.includes(color)) || (tags !== undefined && !validTags(tags))) return send(res, 400, { error: 'Invalid note' })
-        if (!setColor.run(color ?? null, tags && JSON.stringify([...new Set(tags)]), Number(match[1]), uid).changes) return send(res, 404, { error: 'Not found' })
+        if (!setColor.run(color ?? null, tags ? JSON.stringify([...new Set(tags)]) : null, Number(match[1]), uid).changes) return send(res, 404, { error: 'Not found' })
         send(res, 200, { id: Number(match[1]) })
       } catch {
         send(res, 400, { error: 'Invalid body' })

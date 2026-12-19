@@ -56,6 +56,7 @@ test('people only see and change what they own', async () => {
   // ...and cannot change them or build on them.
   assert.equal((await bob('PUT', `/api/notes/${noteId}`, { title: 'Hacked', content })).status, 404)
   assert.equal((await bob('PATCH', `/api/notes/${noteId}`, { color: 'red' })).status, 404)
+  assert.equal((await bob('PATCH', `/api/notes/${noteId}`, { tags: ['x'] })).status, 404)
   assert.equal((await bob('DELETE', `/api/notes/${noteId}`)).status, 404)
   assert.equal((await bob('PUT', `/api/pages/${pageId}`, { title: 'Hacked', content })).status, 404)
   assert.equal((await bob('DELETE', `/api/pages/${pageId}`)).status, 404)
