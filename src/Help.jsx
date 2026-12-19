@@ -62,6 +62,7 @@ export default function Help() {
           <li>{t('On')} <b>{t('Binded')}</b>, {t('create a binder and open it.')}</li>
           <li>{t('Click')} <b>{t('Add new note')}</b>, {t('then add sheets and draw on the canvas with the toolbar.')}</li>
           <li>{t('Use')} <b>{t('Unbinded')}</b> {t('for standalone pages that belong to no binder.')}</li>
+          <li>{t('In the Unbinded list, the arrow button on a page moves it into a note of any binder (as a new item); the page leaves the list.')}</li>
           <li>{t('The Schedule tab shows a month calendar of your reviews; press Schedule a review, pick a note or page and give the dates to review it (for example 15/12, 20/12 and 31/12), or apply a recurring schedule (every N days, M times) from a start date. Tick a review when done; each one carries badges for its type (note or page) and its status (Done, Today or Overdue; overdue dates also show in red).')}</li>
           <li>{t('The Activity tab shows a bar chart of how many binders, notes and pages you created, and a line chart of how many notes and pages you reviewed (reviews ticked as done), in each of the last 12 months.')}</li>
           <li>{t('Hover a note in a binder and press # to give it tags (separated by commas). The tags show under the note, and the tag buttons above the list filter the notes.')}</li>

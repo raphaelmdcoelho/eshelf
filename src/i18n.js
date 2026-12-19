@@ -15,6 +15,7 @@ const PT = {
   'Could not create the page.': 'Não foi possível criar a página.', 'Could not delete the page.': 'Não foi possível excluir a página.',
   'Delete this page? This cannot be undone.': 'Excluir esta página? Isso não pode ser desfeito.', 'Add new page': 'Nova página', 'New page': 'Nova página',
   'Page Name': 'Nome da página', 'Loading pages…': 'Carregando páginas…', 'No unbinded pages yet.': 'Nenhuma página avulsa ainda.', 'Delete page': 'Excluir página',
+  'In the Unbinded list, the arrow button on a page moves it into a note of any binder (as a new item); the page leaves the list.': 'Na lista Avulsas, o botão de seta de uma página a move para uma nota de qualquer fichário (como um novo item); a página sai da lista.',
   'Delete this note? This cannot be undone.': 'Excluir esta nota? Isso não pode ser desfeito.', 'Could not load notes.': 'Não foi possível carregar as notas.',
   'Loading notes…': 'Carregando notas…', 'No notes created yet.': 'Nenhuma nota criada ainda.', 'Could not open the note.': 'Não foi possível abrir a nota.',
   'Could not delete the note.': 'Não foi possível excluir a nota.', 'Delete note': 'Excluir nota', 'Note color': 'Cor da nota',
