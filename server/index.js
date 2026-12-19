@@ -28,6 +28,10 @@ if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'color'
   db.exec("ALTER TABLE notes ADD COLUMN color TEXT NOT NULL DEFAULT 'default'")
 }
 
+if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'tags')) {
+  db.exec("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+}
+
 if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'content')) {
   db.exec("ALTER TABLE notes ADD COLUMN content TEXT NOT NULL DEFAULT '{}'")
 }
@@ -99,7 +103,7 @@ const listRoutines = db.prepare('SELECT id, title, every_days AS everyDays, time
 const insertRoutine = db.prepare('INSERT INTO routines (title, every_days, times, owner_id) VALUES (?, ?, ?, ?)')
 
 const COLORS = ['default', 'red', 'yellow', 'green', 'blue', 'purple']
-const listNotes = db.prepare('SELECT id, title, body, color, created_at FROM notes WHERE binder_id = ? AND owner_id = ? ORDER BY id DESC')
+const listNotes = db.prepare('SELECT id, title, body, color, tags, created_at FROM notes WHERE binder_id = ? AND owner_id = ? ORDER BY id DESC')
 const listBinders = db.prepare('SELECT id, title, color FROM binders WHERE owner_id = ? ORDER BY id DESC')
 const insertBinder = db.prepare("INSERT INTO binders (title, color, created_at, owner_id) VALUES (?, ?, datetime('now'), ?)")
 const updateBinder = db.prepare('UPDATE binders SET title = COALESCE(?, title), color = COALESCE(?, color) WHERE id = ? AND owner_id = ?')
@@ -109,7 +113,8 @@ const hasBinder = db.prepare('SELECT 1 FROM binders WHERE id = ? AND owner_id = 
 const validTitle = (b) => typeof b.title === 'string' && b.title.trim() && b.title.length <= 200
 const getNote = db.prepare('SELECT id, title, content FROM notes WHERE id = ? AND owner_id = ?')
 const deleteNote = db.prepare('DELETE FROM notes WHERE id = ? AND owner_id = ?')
-const setColor = db.prepare('UPDATE notes SET color = ? WHERE id = ? AND owner_id = ?')
+const setColor = db.prepare('UPDATE notes SET color = COALESCE(?, color), tags = COALESCE(?, tags) WHERE id = ? AND owner_id = ?')
+const validTags = (t) => Array.isArray(t) && t.length <= 10 && t.every((x) => typeof x === 'string' && x.length >= 1 && x.length <= 30)
 
 const insertNote = db.prepare('INSERT INTO notes (title, content, binder_id, owner_id) VALUES (?, ?, ?, ?)')
 const updateNote = db.prepare('UPDATE notes SET title = ?, content = ? WHERE id = ? AND owner_id = ?')
@@ -268,7 +273,7 @@ export const server = createServer((req, res) => {
   const list = req.method === 'GET' && req.url.match(/^\/api\/notes\?binder=(\d+)$/)
   if (list) {
     try {
-      return send(res, 200, listNotes.all(Number(list[1]), uid))
+      return send(res, 200, listNotes.all(Number(list[1]), uid).map((n) => ({ ...n, tags: JSON.parse(n.tags) })))
     } catch (error) {
       console.error(error)
       return send(res, 500, { error: 'Could not list notes' })
@@ -305,10 +310,11 @@ export const server = createServer((req, res) => {
     req.on('data', (chunk) => (raw += chunk))
     req.on('end', () => {
       try {
-        const { color } = JSON.parse(raw)
-        if (!COLORS.includes(color)) return send(res, 400, { error: 'Invalid color' })
-        if (!setColor.run(color, Number(match[1]), uid).changes) return send(res, 404, { error: 'Not found' })
-        send(res, 200, { id: Number(match[1]), color })
+        const { color, tags } = JSON.parse(raw)
+        // Either field may be sent alone: recolor or retag.
+        if ((color === undefined && tags === undefined) || (color !== undefined && !COLORS.includes(color)) || (tags !== undefined && !validTags(tags))) return send(res, 400, { error: 'Invalid note' })
+        if (!setColor.run(color ?? null, tags && JSON.stringify([...new Set(tags)]), Number(match[1]), uid).changes) return send(res, 404, { error: 'Not found' })
+        send(res, 200, { id: Number(match[1]) })
       } catch {
         send(res, 400, { error: 'Invalid body' })
       }

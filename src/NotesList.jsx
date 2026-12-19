@@ -34,6 +34,7 @@ export default function NotesList({ binderId, onOpen }) {
   const [openId, setOpenId] = useState(null) // note whose color picker is shown
   const [openFailed, setOpenFailed] = useState(false)
   const [deleteFailed, setDeleteFailed] = useState(false)
+  const [filter, setFilter] = useState(null) // tag the list is narrowed to
 
   useEffect(() => {
     // Cancelled on unmount or after the timeout, so a request can't hang forever.
@@ -56,20 +57,29 @@ export default function NotesList({ binderId, onOpen }) {
     return () => document.removeEventListener('click', close)
   }, [openId])
 
-  const pickColor = async (id, color) => {
+  const patchNote = async (id, patch) => {
     const previous = notes
-    setNotes(notes.map((n) => (n.id === id ? { ...n, color } : n)))
+    setNotes(notes.map((n) => (n.id === id ? { ...n, ...patch } : n)))
     try {
       const res = await fetch(`/api/notes/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ color }),
+        body: JSON.stringify(patch),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
       if (!res.ok) throw new Error(res.status)
     } catch {
       setNotes(previous) // roll back the optimistic update
     }
+  }
+
+  const pickColor = (id, color) => patchNote(id, { color })
+
+  const editTags = (note) => {
+    const input = prompt(t('Tags, separated by commas'), note.tags.join(', '))
+    if (input === null) return
+    const tags = [...new Set(input.split(',').map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 10)
+    patchNote(note.id, { tags })
   }
 
   const openNote = async (id) => {
@@ -100,17 +110,30 @@ export default function NotesList({ binderId, onOpen }) {
   if (!notes) return <p>{t('Loading notes…')}</p>
   if (notes.length === 0) return <p>{t('No notes created yet.')}</p>
 
+  const allTags = [...new Set(notes.flatMap((n) => n.tags))].sort()
+  const shown = filter && allTags.includes(filter) ? notes.filter((n) => n.tags.includes(filter)) : notes
+
   return (
     <>
+    {allTags.length > 0 && (
+      <div role="group" aria-label={t('Filter by tag')} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
+        {allTags.map((tag) => (
+          <button key={tag} type="button" aria-pressed={filter === tag} onClick={() => setFilter(filter === tag ? null : tag)} style={{ cursor: 'pointer', borderRadius: 12, padding: '2px 10px', border: '1px solid currentColor', background: filter === tag ? 'currentColor' : 'transparent', color: 'inherit' }}>
+            <span style={{ mixBlendMode: filter === tag ? 'difference' : 'normal' }}>#{tag}</span>
+          </button>
+        ))}
+      </div>
+    )}
     {openFailed && <p role="alert">{t('Could not open the note.')}</p>}
     {deleteFailed && <p role="alert">{t('Could not delete the note.')}</p>}
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
-      {notes.map((note, i) => (
+      {shown.map((note, i) => (
         <li key={note.id} className="note-item" data-note-id={note.id} style={{ position: 'relative', '--i': i }}>
           <button type="button" onClick={() => openNote(note.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block', width: '100%' }}>
             <img className="note-card note-card-img" onMouseMove={tilt} onMouseLeave={untilt} src={topicImg(note.color)} alt="" style={{ width: '100%', display: 'block' }} />
             <span style={{ fontWeight: 600 }}>{note.title}</span>
           </button>
+          {note.tags.length > 0 && <div style={{ fontSize: 12, opacity: 0.7 }}>{note.tags.map((x) => `#${x}`).join(' ')}</div>}
           <div className="note-actions">
             <Button
               variant="secondary"
@@ -124,6 +147,7 @@ export default function NotesList({ binderId, onOpen }) {
                 <circle cx="7.5" cy="11" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16.5" cy="11" r="1" />
               </svg>
             </Button>
+            <Button variant="secondary" aria-label={`${t('Edit tags')}: ${note.title}`} title={t('Edit tags')} onClick={() => editTags(note)}>#</Button>
             <Button
               variant="danger"
               aria-label={`${t('Delete note')}: ${note.title}`}
