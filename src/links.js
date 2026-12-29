@@ -32,6 +32,34 @@ export const route = (a, b, { fa, ta } = {}) => {
   return one ?? best(A, B)
 }
 
+// An end of a link is joined to an item (its id, and maybe an anchor) or free (a point on the canvas): the fields that hold each.
+const ENDS = { fa: ['from', 'fp'], ta: ['to', 'tp'] }
+const dot = ([x, y]) => ({ x, y, w: 0, h: 0 })
+export const itemOf = (l, end) => l[ENDS[end][0]]
+export const freeAt = (l, end) => l[ENDS[end][1]]
+export const isFree = (l) => !!(l.fp || l.tp) // at least one end is
+// `sides` (the sides a link had when it was dragged off whole) only holds until an end is moved.
+export const joinEnd = (l, end, id, a) => ({ ...l, [ENDS[end][0]]: id, [end]: a, [ENDS[end][1]]: undefined, sides: undefined })
+export const freeEnd = (l, end, p) => ({ ...l, [ENDS[end][0]]: undefined, [end]: undefined, [ENDS[end][1]]: p, sides: undefined })
+// Link l, drawn as { s, t }, let go at both ends and shifted by d: it keeps its place and its curve.
+export const letGo = (l, { s, t }, [dx, dy]) => {
+  const at = ({ p }) => [p[0] + dx, p[1] + dy]
+  return { ...freeEnd(freeEnd(l, 'fa', at(s)), 'ta', at(t)), sides: [s.n, t.n] }
+}
+// The free ends of a link shifted by d.
+export const shiftFree = (l, [dx, dy]) => {
+  const at = (p) => p && [p[0] + dx, p[1] + dy]
+  return isFree(l) ? { ...l, fp: at(l.fp), tp: at(l.tp) } : l
+}
+// The route of link l, given the box of an item by id; null when an item is missing.
+export const routeOf = (l, boxOf) => {
+  const a = l.fp ? dot(l.fp) : boxOf(l.from), b = l.tp ? dot(l.tp) : boxOf(l.to)
+  if (!a || !b) return null
+  if (!l.sides) return route(a, b, l)
+  const s = { p: l.fp, n: l.sides[0] }, t = { p: l.tp, n: l.sides[1] }
+  return { s, t, room: Math.min(ahead(s, t.p), ahead(t, s.p)) }
+}
+
 // { d, heads, mid }: the line, its arrowheads (triangles) and the middle of the line.
 // The line stops at the middle of an arrowhead's base and is square to it. It stays in front of both sides, so it crosses neither item.
 export const drawLink = ({ s, t, room }, arrow) => {
