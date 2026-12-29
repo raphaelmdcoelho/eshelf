@@ -687,8 +687,8 @@ function ChecklistEditor({ text, size, onCommit, onCancel }) {
   )
 }
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['pen', 'Pen'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
-const TOOL_KEYS = { link: '5' } // tool -> the key that selects it, also shown on its button
+const GROUPS = [[['hand', 'Hand'], ['move', 'Select']], [['draw', 'Draw'], ['pen', 'Pen'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
+const TOOL_KEYS = { hand: '1', move: '2', link: '5' } // tool -> the key that selects it, also shown on its button
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
 const VALIGNS = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } // vertical alignment -> flex justify
