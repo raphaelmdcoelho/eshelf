@@ -347,7 +347,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       if (to && to === from) { // a plain click on a link sets its arrowhead
         if (links.some((l) => l.id === to)) onChange({ ...page, links: links.map((l) => l.id === to ? { ...l, arrow: arrowKind } : l) })
       } else if (from && to ? !joined(from, to) : Math.hypot(tp[0] - start[0], tp[1] - start[1]) >= 8) { // an end on empty canvas is free; ignore a plain click there
-        onChange({ ...page, links: [...links, { id: uid(), ...(from ? { from } : { fp }), ...(to ? { to } : { tp }), arrow: arrowKind }] })
+        onChange({ ...page, links: [...links, { id: uid(), ...(from ? { from } : { fp }), ...(to ? { to } : { tp }), arrow: arrowKind, color }] })
       }
       setLinking(null)
     }
@@ -555,14 +555,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             if (!r) return null
             const { d, heads } = drawLink(r, l.arrow)
             return (
-              <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+              <g key={`l${i}`} data-move={`link:${i}`} color={l.color} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
                 <path d={d} fill="none" stroke="currentColor" strokeWidth="2" />
                 {heads.map((h, n) => <path key={n} d={h} fill="currentColor" />)}
                 {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={d} fill="none" stroke="transparent" strokeWidth="16" />}
               </g>
             )
           })}
-          {linking && linkRoute(linking) && <path d={drawLink(linkRoute(linking)).d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {linking && linkRoute(linking) && <path d={drawLink(linkRoute(linking)).d} fill="none" stroke={color} strokeWidth="2" strokeDasharray="6 4" />}
           {pending?.from && (() => { // the link a branching text will get
             const r = routeOf({ from: pending.from, to: pending.id }, (id) => (id === pending.id ? pending.live ?? bounds(pending, 'text') : byId(id)?.b))
             if (!r) return null
@@ -832,7 +832,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
   const kind = moving ? sel?.kind : { draw: 'stroke', pen: 'path', line: 'path', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
-  const can = { color: ['stroke', 'path', 'shape', 'text'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' || (moving && kind === 'shape'), stype: kind === 'sticker' }
+  const can = { color: ['stroke', 'path', 'shape', 'text', 'link'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' || (moving && kind === 'shape'), stype: kind === 'sticker' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]
   const it = moving && sel?.it

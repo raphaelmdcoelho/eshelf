@@ -13,14 +13,14 @@ const TOOLS = [
   ['Text', 'Click to place free text, with color and alignment. The box always fits the text: it follows what you type and the font and size you pick. Drag a corner handle to set the width where lines wrap. Afterwards the Select tool takes over with the new text selected, ready for Tab to add a linked one.'],
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Select tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
-  ['Link', 'Drag from one item to another to connect them with a curved line; an end on empty canvas stays free, so a link can also stand alone. Choose arrowheads at no end, either end or both (mind maps). Arrowheads point up, down, left or right, after the side of the item they touch. When an item moves, the line switches sides so that it does not cross the items it joins.'],
+  ['Link', 'Drag from one item to another to connect them with a curved line; an end on empty canvas stays free, so a link can also stand alone. Choose its color, and arrowheads at no end, either end or both (mind maps). Arrowheads point up, down, left or right, after the side of the item they touch. When an item moves, the line switches sides so that it does not cross the items it joins.'],
   ['Merge', 'Enabled when two or more paths are selected with the Select tool: joins them into one path with several subpaths.'],
   ['Group', 'Enabled when two or more items (of any kind) are selected with the Select tool: they then select and move together. Ungroup, enabled when the selection holds a group, undoes it.'],
   ['Eraser', 'Click an item to remove it whole.'],
   ['Rubber', 'Rub over a stroke to erase only the parts under the cursor; pick its size (5, 10, 20 or 40 px).'],
 ]
 const SECONDARY = [
-  ['Stroke color', 'Default (follows the theme), red, orange, green, blue or purple. Draw, Pen, Line, Shape and Text.'],
+  ['Stroke color', 'Default (follows the theme), red, orange, green, blue or purple. Draw, Pen, Line, Shape, Text and Link. With the Select tool it changes the selected item.'],
   ['Stroke weight', '1, 2, 3, 5 or 8 px. Draw, Pen and Line.'],
   ['Stroke type', 'Solid, dashed, dotted or pencil. Draw, Pen, Line and Shape.'],
   ['Smoothness', 'How much a freehand stroke is smoothed: angular, smooth, softer, very smooth or ultra smooth. Draw only.'],
