@@ -10,7 +10,7 @@ const TOOLS = [
   ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with the Select tool to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
   ['Line', 'Drag to draw a straight line, with color, weight and stroke type. Afterwards the Select tool takes over with the new line selected: drag either end to adjust it.'],
   ['Shape', 'Drag to draw a rectangle, circle or triangle, with color, stroke type and border radius. Afterwards the Select tool takes over with the new shape selected, ready for Tab to copy it.'],
-  ['Text', 'Click or drag to place free text, with color and horizontal and vertical alignment.'],
+  ['Text', 'Click to place free text, with color and alignment. The box always fits the text: it follows what you type and the font and size you pick. Drag a corner handle to set the width where lines wrap.'],
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Select tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps). Arrowheads point up, down, left or right, after the side of the item they touch. When an item moves, the line switches sides so that it does not cross the items it joins.'],

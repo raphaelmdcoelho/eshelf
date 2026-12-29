@@ -7,6 +7,7 @@ import { TextField } from '@grass-ds/react/text-field'
 import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
 import { drawLink, route } from './links.js'
+import { fitText } from './fit.js'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
@@ -46,7 +47,7 @@ const crisp = (t, zoom) => ({ width: t.w * zoom, height: t.h * zoom, transform: 
 // Page with an item stretched from bounds b to bounds n (strokes are scaled point by point).
 const resized = (page, { kind, key, b, n }) => {
   const list = `${kind}s`, sx = n.w / (b.w || 1), sy = n.h / (b.h || 1)
-  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : kind === 'path' ? { ...it, pts: it.pts.map((q) => ({ ...q, p: [n.x + (q.p[0] - b.x) * sx, n.y + (q.p[1] - b.y) * sy], ...(q.h && { h: [q.h[0] * sx, q.h[1] * sy] }) })) } : { ...it, ...n }) }
+  return { ...page, [list]: page[list].map((it, i) => i !== key ? it : kind === 'stroke' ? { ...it, pts: it.pts.map(([x, y]) => [n.x + (x - b.x) * sx, n.y + (y - b.y) * sy]) } : kind === 'path' ? { ...it, pts: it.pts.map((q) => ({ ...q, p: [n.x + (q.p[0] - b.x) * sx, n.y + (q.p[1] - b.y) * sy], ...(q.h && { h: [q.h[0] * sx, q.h[1] * sy] }) })) } : { ...it, ...n, ...(kind === 'text' && n !== b && { wrap: n.w }) }) }
 }
 // Every page is read through this: gives all items an id (links refer to them), turns legacy strokes (bare point lists), legacy
 // baseline texts and legacy mind-map nodes into the current shapes. Returns the same object when nothing needed fixing.
@@ -152,6 +153,13 @@ const shape = (stroke, { passes }) => {
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
 export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
   const page = useMemo(() => norm(raw), [raw])
+  const canvas = useRef(null) // the element texts are measured in
+  const fit = (t, patch) => fitText(canvas.current, t, patch, () => textNodes({ ...t, ...patch }.text), (f) => FONTS[f])
+  // The text being typed, with `live`: its box fitted to the raw text (markers included) as the textarea shows it.
+  const typing = (p, value) => {
+    const f = fitText(canvas.current, p, {}, () => [value + (!value || value.endsWith('\n') ? '\u200b' : '')], (f) => FONTS[f], zoom)
+    return { ...p, wrap: f.wrap, live: { x: f.x, y: f.y, w: f.w, h: f.h } }
+  }
   const [live, setLive] = useState(null) // stroke being drawn
   const [pending, setPending] = useState(null) // text being typed
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
@@ -310,7 +318,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     }
     if (pe) { if (pe.moved) onChange(shown); setPe(null) }
     if (cut) { onChange(cut); setCut(null) }
-    if (rs) { onChange(shown); setRs(null) }
+    if (rs) {
+      if (rs.n !== rs.b) onChange(rs.kind === 'text' ? { ...shown, texts: shown.texts.map((t, i) => (i === rs.key ? fit(t) : t)) } : shown)
+      setRs(null)
+    }
     if (anc) { onChange(shown); setAnc(null) }
     if (drag) {
       if (drag.d[0] || drag.d[1]) onChange(shown)
@@ -368,9 +379,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       const list = `${tool}s`
       let i = e.target.closest(`[data-move^="${tool}:"]`)?.dataset.move.split(':')[1] // clicking a committed one re-opens it
       if (page[list][i]?.src) i = undefined // an image has no markdown to edit
-      const size = tool === 'text' ? { w: 160, h: 60 } : { w: 200, h: 140 }
-      return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size, ...(tool === 'sticker' && { type: stickerType }) } : { list, ...size, ...page[list][i], idx: Number(i) })
+      if (tool === 'text') return setPending(i == null ? typing({ list, x: point(e)[0], y: point(e)[1], w: 0, h: 0, align: 'left', wrap: 0 }, '') : reopen(Number(i)))
+      const size = { w: 200, h: 140 }
+      return setPending(i == null ? { list, x: point(e)[0], y: point(e)[1], ...size, type: stickerType } : { list, ...size, ...page[list][i], idx: Number(i) })
     }
+  }
+  const reopen = (i) => { // the wrap width of an old text comes from its text as shown, so it is settled before measuring the raw one
+    const t = page.texts[i]
+    return typing({ list: 'texts', ...t, wrap: fit(t).wrap, idx: i }, t.text)
   }
   // Move tool: double-clicking a text or sticker re-opens it for editing.
   const sel2 = () => page.paths.find((pa) => pa.id === selected)
@@ -391,7 +407,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       }
     }
     const [kind, i] = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).find(Boolean) ?? []
-    if ((kind === 'text' || kind === 'sticker') && !page[`${kind}s`][i].src) setPending({ list: `${kind}s`, ...page[`${kind}s`][i], idx: Number(i) })
+    if (kind === 'text') setPending(reopen(Number(i)))
+    else if (kind === 'sticker' && !page.stickers[i].src) setPending({ list: 'stickers', ...page.stickers[i], idx: Number(i) })
     else if (kind === 'shape') { const sh = page.shapes[i]; setPending({ list: 'shapes', ...sh, idx: Number(i), text: sh.text ?? '', align: sh.align ?? 'center' }) }
   }
   // Removing an item also removes the links that end on it.
@@ -407,7 +424,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     if (list === 'shapes') { onChange({ ...page, shapes: page.shapes.map((s, i) => (i === idx ? { ...s, text } : s)) }); return setPending(null) }
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
-      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color: pendingColor, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size }), ...(list === 'stickers' && { type: pending.type }) }] })
+      const it = { id: id ?? uid(), x, y, w, h, text }
+      onChange({ ...page, [list]: [...rest, list === 'texts' ? fit({ ...it, color: pendingColor, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size, wrap: pending.wrap }) : { ...it, type: pending.type }] })
       if (idx == null) onTool('move') // a newly created element hands over to the move tool
     }
     else if (idx != null) onChange(without(list, idx))
@@ -442,7 +460,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // Tell the toolbar what is selected (move tool) and how to change it.
   useEffect(() => {
     const it = tool === 'move' && byId(selected)
-    const edit = (patch) => { const l = `${it.kind}s`; onChange({ ...page, [l]: page[l].map((x) => (x.id === selected ? { ...x, ...patch } : x)) }) }
+    const edit = (patch) => { const l = `${it.kind}s`; onChange({ ...page, [l]: page[l].map((x) => (x.id !== selected ? x : it.kind === 'text' && ['size', 'font', 'align'].some((k) => k in patch) ? fit(x, patch) : { ...x, ...patch })) }) }
     const mine = group.length ? group : selected ? [selected] : []
     const ps = page.paths.filter((pa) => mine.includes(pa.id))
     const hit = gs.filter((g) => g.ids.some((i) => mine.includes(i)))
@@ -460,7 +478,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
 
   return (
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
-      <div style={{ position: 'relative', height: '100%' }}>
+      <div ref={canvas} style={{ position: 'relative', height: '100%' }}>
         <svg
           style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'pen' || tool === 'link' || tool === 'shape' || tool === 'line' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
@@ -520,8 +538,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             </foreignObject>
           ))}
           {shown.texts.map((t, i) => pending?.list === 'texts' && pending.idx === i ? null : (
-            <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontFamily: FONTS[t.font], fontSize: t.size ?? 18, color: t.color, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', maxHeight: '100%', textAlign: t.align }}>{inline(t.text)}</div></div>
+            <foreignObject key={t.id} data-move={`text:${i}`} {...crisp(t, zoom)} onClick={() => erase('texts', i)} style={{ overflow: t.wrap == null ? undefined : 'visible', cursor: tool === 'erase' ? 'pointer' : undefined }}>
+              <div style={{ zoom, width: t.w, height: t.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[t.valign ?? 'top'] }}><div style={{ font: 'inherit', fontFamily: FONTS[t.font], fontSize: t.size ?? 18, color: t.color, wordBreak: 'break-word', textAlign: t.align, ...textFlow(t) }}>{inline(t.text)}</div></div>
             </foreignObject>
           ))}
           {shown.stickers.map((t, i) => pending?.list === 'stickers' && pending.idx === i ? null : (
@@ -560,7 +578,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           </g>
         </svg>
         {pending && (
-          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? pendingColor : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
+          <div style={{ position: 'absolute', ...editBox(pending, zoom, pan), borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? pendingColor : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
             {pending.list !== 'stickers' && (
               <div style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 4, display: 'flex', gap: 4 }}>
                 {[['**', 'B', tr('Bold'), { fontWeight: 700 }], ['*', 'I', tr('Italic'), { fontStyle: 'italic' }]].map(([m, l, title, st]) => (
@@ -575,6 +593,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               autoFocus
               aria-label={pending.list === 'stickers' ? tr('Sticker markdown') : tr('Text')}
               defaultValue={pending.text}
+              onInput={(e) => pending.list === 'texts' && setPending(typing(pending, e.target.value))}
               onBlur={(e) => (e.target.dataset.cancel ? setPending(null) : e.target.dataset.done || commitText(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key === 'Tab' && pending.list === 'shapes') { // Tab again: save this text, add a linked copy of the shape and type in it
@@ -587,7 +606,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                 }
                 if ((e.ctrlKey || e.metaKey) && 'bi'.includes(e.key.toLowerCase()) && pending.list !== 'stickers') { e.preventDefault(); wrapSel(e.target, e.key.toLowerCase() === 'b' ? '**' : '*') }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
-              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: pending.textColor ?? 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align }}
+              style={{ width: '100%', height: '100%', boxSizing: 'border-box', resize: 'none', border: 0, outline: 0, boxShadow: 'none', padding: 4, margin: 0, background: 'transparent', color: pending.textColor ?? 'inherit', font: 'inherit', fontFamily: FONTS[pending.font], fontSize: (pending.size ?? 18) * zoom, textAlign: pending.align, ...(pending.list === 'texts' && { overflow: 'hidden', textRendering: 'geometricPrecision', whiteSpace: pending.wrap ? 'pre-wrap' : 'pre' }) }}
             />}
             {[[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
               <span
@@ -599,8 +618,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                   const x2 = cx ? e.clientX : r.right, y2 = cy ? e.clientY : r.bottom
                   const x1 = cx ? r.left : e.clientX, y1 = cy ? r.top : e.clientY
                   if (x2 - x1 < 40 || y2 - y1 < 30) return
-                  setPending({ ...pending, x: pending.x + Math.round((x1 - r.left) / zoom), y: pending.y + Math.round((y1 - r.top) / zoom), w: Math.round((x2 - x1) / zoom), h: Math.round((y2 - y1) / zoom) })
+                  const o = pending.live ?? pending, e0 = pending.list === 'texts' ? EDGE : 0, w = Math.round((x2 - x1 - 2 * e0 - (e0 && CARET)) / zoom)
+                  setPending({ ...pending, live: undefined, x: o.x + Math.round((x1 - r.left) / zoom), y: o.y + Math.round((y1 - r.top) / zoom), w, h: Math.round((y2 - y1 - 2 * e0) / zoom), ...(e0 && { wrap: w }) })
                 }}
+                onPointerUp={(e) => pending.list === 'texts' && !pending.live && setPending(typing(pending, e.currentTarget.parentElement.querySelector('textarea').value))}
                 style={{ position: 'absolute', [cx ? 'right' : 'left']: -5, [cy ? 'bottom' : 'top']: -5, width: 9, height: 9, background: 'var(--gr-color-surface-sunken)', border: '1px solid var(--gr-color-text-default)', cursor: cx === cy ? 'nwse-resize' : 'nesw-resize', touchAction: 'none' }}
               />
             ))}
@@ -662,6 +683,18 @@ const ICONS = {
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
+// Where the editor of `pending` sits on screen. Around a text it leaves room for its border and padding, so the letters do not move, and for the caret.
+const EDGE = 5, CARET = 2
+const editBox = ({ list, live, ...p }, zoom, pan) => {
+  const { x, y, w, h } = live ?? p, e = list === 'texts' ? EDGE : 0
+  return { left: x * zoom + pan[0] - e, top: y * zoom + pan[1] - e, width: w * zoom + 2 * e + (e && CARET), height: h * zoom + 2 * e }
+}
+// geometricPrecision: glyph widths scale evenly, so lines break at the same words at every zoom.
+// How a text's lines flow: a fitted one breaks at its wrap width (its box may be narrower, so it hangs from the aligned side), an old one at its box.
+const textFlow = ({ wrap, align }) => wrap == null ? { whiteSpace: 'pre-wrap', overflow: 'hidden', maxHeight: '100%' }
+  : { textRendering: 'geometricPrecision', whiteSpace: wrap ? 'pre-wrap' : 'pre', width: wrap || 'max-content', alignSelf: { center: 'center', right: 'flex-end' }[align] ?? 'flex-start' }
+// A text's content as DOM nodes, the same ones `inline` renders, to measure it.
+const textNodes = (text) => inline(text).map((p) => typeof p === 'string' ? p : Object.assign(document.createElement(p.type), { textContent: p.props.children }))
 // Bold/italic on the textarea selection: wrap it in ** or *; if already wrapped, unwrap it.
 const wrapSel = (ta, m) => {
   const { selectionStart: a, selectionEnd: b, value: v } = ta
@@ -669,6 +702,7 @@ const wrapSel = (ta, m) => {
   if (v.slice(a - m.length, a) === m && v.slice(b, b + m.length) === m && !(m === '*' && (v[a - 2] === '*' || v[b + 1] === '*'))) {
     ta.setRangeText(v.slice(a, b), a - m.length, b + m.length, 'select')
   } else ta.setRangeText(m + v.slice(a, b) + m, a, b, 'select')
+  ta.dispatchEvent(new Event('input', { bubbles: true })) // setRangeText is silent; the box has to follow the text
 }
 const STICKER_TYPES = { markdown: 'Markdown', checklist: 'Checklist', text: 'Text' }
 const stickerBody = (t, toggle) => t.type === 'checklist'
