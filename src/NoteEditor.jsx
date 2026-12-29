@@ -6,6 +6,7 @@ import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
+import { drawLink, route } from './links.js'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
@@ -76,23 +77,12 @@ const rub = (page, [px, py], links, RUB) => {
   })
   return { ...page, strokes, links: page.links.filter((l) => !dangling(links, gone).has(l.id)) }
 }
-// Bounding box of an item, and the point where the line from its centre towards `to` leaves that box.
+// Bounding box of an item.
 const bounds = (it, kind) => {
   if (kind !== 'stroke' && kind !== 'path') return { x: it.x, y: it.y, w: it.w, h: it.h }
   const ps = kind === 'path' ? it.pts.map((q) => q.p) : it.pts // shortcut: a path's box is its anchors', not its curve's; fine until curves bulge far past them
   const xs = ps.map((p) => p[0]), ys = ps.map((p) => p[1])
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
-}
-const edge = (b, [tx, ty]) => {
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, dx = tx - cx, dy = ty - cy
-  const k = Math.min(dx ? b.w / 2 / Math.abs(dx) : Infinity, dy ? b.h / 2 / Math.abs(dy) : Infinity, 1)
-  return { x: cx + dx * k, y: cy + dy * k }
-}
-// Whether a link meets box b at p on its top or bottom side (so it runs vertically there) rather than its left or right one.
-// On a corner or a box with no area (a pointer, a straight stroke) the side says nothing: the longer way to the other end q decides.
-const upright = (b, p, q) => {
-  const u = Math.abs(p.x - b.x - b.w / 2) * b.h, v = Math.abs(p.y - b.y - b.h / 2) * b.w
-  return u === v ? Math.abs(q.y - p.y) > Math.abs(q.x - p.x) : v > u
 }
 // Normalised bounding box of a shape dragged from one corner to the opposite one.
 const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil' }
@@ -186,7 +176,9 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers'], ['path', 'paths']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
   shown.links.forEach((l, i) => { // a link is itself linkable, at the middle of its line (only earlier links can be its ends)
     const a = items.find((it) => it.id === l.from), z = items.find((it) => it.id === l.to)
-    if (a && z) items.push({ id: l.id, kind: 'link', i, b: { x: (a.b.x + a.b.w / 2 + z.b.x + z.b.w / 2) / 2 - 6, y: (a.b.y + a.b.h / 2 + z.b.y + z.b.h / 2) / 2 - 6, w: 12, h: 12 } })
+    if (!a || !z) return
+    const [x, y] = drawLink(route(a.b, z.b, l), l.arrow).mid
+    items.push({ id: l.id, kind: 'link', i, b: { x: x - 6, y: y - 6, w: 12, h: 12 } })
   })
   const gs = page.groups ?? [] // [{ id, ids }]: items that select and move together
   const expand = (ids) => { const out = new Set(ids); gs.forEach((g) => g.ids.some((i) => out.has(i)) && g.ids.forEach((i) => byId(i) && out.add(i))); return [...out] }
@@ -387,16 +379,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
-  const linkEnds = (from, to, l = {}) => { // to: an item or a [x, y] pointer position; l: the link's own anchors, if it has set any
-    const bb = to.b ?? { x: to[0], y: to[1], w: 0, h: 0 }
-    const c = (b) => [b.x + b.w / 2, b.y + b.h / 2], at = (b, [u, v]) => ({ x: b.x + u * b.w, y: b.y + v * b.h })
-    return [l.fa ? at(from.b, l.fa) : edge(from.b, c(bb)), !to.b ? { x: to[0], y: to[1] } : l.ta ? at(bb, l.ta) : edge(bb, c(from.b))]
-  }
-  const linkPath = (from, to, l) => { // each end leaves square to the side it is on, which is also the way its arrowhead points
-    const [a, b] = linkEnds(from, to, l), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
-    const ctl = (box, p, q) => (upright(box, p, q) ? `${p.x} ${my}` : `${mx} ${p.y}`)
-    return `M${a.x} ${a.y} C${ctl(from.b, a, b)} ${ctl(to.b ?? { ...b, w: 0, h: 0 }, b, a)} ${b.x} ${b.y}`
-  }
+  const linkRoute = (l) => route(byId(l.from).b, byId(l.to).b, l)
   // A new text takes the toolbar color; a re-opened one keeps its own.
   const pendingColor = pending?.idx == null ? color : pending.color ?? 'currentColor'
   const commitText = (value) => {
@@ -501,14 +484,18 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           {draft && draft.pts.map((q, i) => <circle key={`d${i}`} cx={q.p[0]} cy={q.p[1]} r={(i ? 4 : 6) / zoom} fill="var(--gr-color-surface-sunken)" stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} pointerEvents="none" />)}
           {/* userSpaceOnUse: a straight stroke has a zero-height bbox, which would clip a bbox-relative filter region away */}
           <defs><filter id="pencil" filterUnits="userSpaceOnUse" x="-20000" y="-20000" width="40000" height="40000"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.5 1.9" result="g" /><feComposite in="d" in2="g" operator="in" /></filter></defs>
-          <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" /></marker></defs>
-          {shown.links.map((l, i) => byId(l.from) && byId(l.to) && (
-            <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <path d={linkPath(byId(l.from), byId(l.to), l)} fill="none" stroke="currentColor" strokeWidth="2" markerStart={l.arrow === 'start' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} markerEnd={l.arrow === 'end' || l.arrow === 'both' ? 'url(#arrowhead)' : undefined} />
-              {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={linkPath(byId(l.from), byId(l.to), l)} fill="none" stroke="transparent" strokeWidth="16" />}
-            </g>
-          ))}
-          {linking && byId(linking.from) && <path d={linkPath(byId(linking.from), linking.to)} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {shown.links.map((l, i) => {
+            if (!byId(l.from) || !byId(l.to)) return null
+            const { d, heads } = drawLink(linkRoute(l), l.arrow)
+            return (
+              <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
+                <path d={d} fill="none" stroke="currentColor" strokeWidth="2" />
+                {heads.map((h, n) => <path key={n} d={h} fill="currentColor" />)}
+                {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={d} fill="none" stroke="transparent" strokeWidth="16" />}
+              </g>
+            )
+          })}
+          {linking && byId(linking.from) && <path d={drawLink(route(byId(linking.from).b, { x: linking.to[0], y: linking.to[1], w: 0, h: 0 })).d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
             <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
               <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, color: sh.textColor, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{inline(sh.text)}</div></div>
@@ -533,7 +520,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               <>
                 <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" />
                 {anc && (() => { const t = byId(anc.end === 'fa' ? shown.links[anc.i].from : shown.links[anc.i].to).b; return <rect x={t.x} y={t.y} width={t.w} height={t.h} fill="var(--gr-color-text-default)" fillOpacity=".08" stroke="var(--gr-color-text-default)" strokeWidth={2 / zoom} pointerEvents="none" /> })()}
-                {kind === 'link' && (() => { const l = shown.links[byId(selected).i]; return linkEnds(byId(l.from), byId(l.to), l).map((p, n) => <circle key={n} data-anchor={n ? 'ta' : 'fa'} cx={p.x} cy={p.y} r={(anc?.end === (n ? 'ta' : 'fa') ? 8 : 6) / zoom} fill={anc?.end === (n ? 'ta' : 'fa') ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />) })()}
+                {kind === 'link' && (() => { const l = shown.links[byId(selected).i]; const { s, t } = linkRoute(l); return [s.p, t.p].map((p, n) => <circle key={n} data-anchor={n ? 'ta' : 'fa'} cx={p[0]} cy={p[1]} r={(anc?.end === (n ? 'ta' : 'fa') ? 8 : 6) / zoom} fill={anc?.end === (n ? 'ta' : 'fa') ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />) })()}
                 {kind === 'path' && shown.paths[byId(selected).i].pts.map((q, i) => (
                   <Fragment key={`a${i}`}>
                     {q.h && [1, -1].map((sg) => (
