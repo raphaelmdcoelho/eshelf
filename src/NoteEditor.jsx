@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Toolbar } from '@grass-ds/react/toolbar'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
@@ -8,6 +8,7 @@ import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
 import { drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, letGo, routeOf, shiftFree } from './links.js'
 import { fitText } from './fit.js'
+import ExportPdf from './ExportPdf.jsx'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
@@ -153,8 +154,16 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange }) {
+export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange, print }) {
   const page = useMemo(() => norm(raw), [raw])
+  // print: a still copy for PDF export, framed on what is drawn instead of filling the viewport
+  const world = useRef(null)
+  const [frame, setFrame] = useState(null)
+  useLayoutEffect(() => {
+    if (!print) return
+    const { x, y, width, height } = world.current.getBBox(), m = 8 // room for stroke widths, which the box leaves out
+    setFrame({ x: x - m, y: y - m, w: width + 2 * m, h: height + 2 * m })
+  }, [print, page])
   const canvas = useRef(null) // the element texts are measured in
   const fit = (t, patch) => fitText(canvas.current, t, patch, () => textNodes({ ...t, ...patch }.text), (f) => FONTS[f])
   // The text being typed, with `live`: its box fitted to the raw text (markers included) as the textarea shows it.
@@ -507,10 +516,11 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const pts = (s) => s.map((p) => p.join(',')).join(' ')
 
   return (
-    <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
+    <div style={print ? undefined : { position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div ref={canvas} style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'pen' || tool === 'link' || tool === 'shape' || tool === 'line' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
+          viewBox={frame ? `${frame.x} ${frame.y} ${frame.w} ${frame.h}` : undefined}
+          style={print ? { display: 'block', width: frame?.w, height: frame?.h, maxWidth: '100%', maxHeight: '175mm' } /* shrinks to the paper, never enlarges */ : { display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'pen' || tool === 'link' || tool === 'shape' || tool === 'line' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -526,7 +536,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               <rect width="100%" height="100%" fill="url(#canvas-grid)" pointerEvents="none" />
             </>
           )}
-          <g transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
+          <g ref={world} transform={`translate(${pan[0]} ${pan[1]}) scale(${zoom})`}>
           {[...shown.shapes, ...(liveShape ? [box(liveShape, shapeKind, color, radius, dash)] : [])].map((sh, i) => (
             <g key={`s${i}`} data-move={`shape:${i}`} onClick={() => erase('shapes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <ShapeMark s={sh} />
@@ -1177,6 +1187,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
               <Toolbar.Bar aria-label={tr('Note toolbar')} style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
             </Toolbar>
           </div>
+          <ExportPdf name={title || tr('New note')} disabled={!items.length} sheets={items.flatMap((it) => it.pages.map((page, p) => ({ heading: `${it.title} — ${tr('Page')} ${p + 1} / ${it.pages.length}`, page })))} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }} />
           {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
           <Button onClick={() => setAdding(true)} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{tr('Add item')}</Button>
         </div>
