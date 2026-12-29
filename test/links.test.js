@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { drawLink, route } from '../src/links.js'
+import { drawLink, freeEnd, joinEnd, letGo, route, routeOf, shiftFree } from '../src/links.js'
 
 const nums = (d) => d.match(/-?\d+(\.\d+)?(e-?\d+)?/g).map(Number)
 const still = { x: 0, y: 0, w: 160, h: 80 }
@@ -40,4 +40,23 @@ test('an anchor the user set is kept while its side faces the other item, and dr
   const l = { fa: [1, .25] }
   assert.deepEqual(route(still, { x: 400, y: 0, w: 100, h: 80 }, l).s.p, [160, 20])
   assert.deepEqual(route(still, { x: -400, y: 0, w: 100, h: 80 }, l).s.p, [0, 40])
+})
+
+const boxes = { a: still, b: { x: 200, y: 60, w: 100, h: 80 }, c: { x: 0, y: 400, w: 50, h: 50 } }
+const boxOf = (id) => boxes[id]
+const link = { id: 'l', from: 'a', to: 'b', arrow: 'end' }
+
+test('a freed end stays at its point, without its item, and can join another one', () => {
+  const l = freeEnd({ ...link, ta: [0, .5] }, 'ta', [400, 300])
+  assert.deepEqual(routeOf(l, (id) => id === 'a' && still).t.p, [400, 300])
+  assert.deepEqual(JSON.parse(JSON.stringify(l)), { id: 'l', from: 'a', arrow: 'end', tp: [400, 300] })
+  assert.deepEqual(JSON.parse(JSON.stringify(joinEnd(l, 'ta', 'c', [.5, 0]))), { id: 'l', from: 'a', arrow: 'end', to: 'c', ta: [.5, 0] })
+  assert.equal(routeOf(link, (id) => id === 'a' && still), null)
+})
+
+test('a link dragged off both items keeps its curve', () => {
+  const r = routeOf(link, boxOf), was = nums(drawLink(r, 'end').d)
+  const l = JSON.parse(JSON.stringify(letGo(link, r, [30, 500])))
+  assert.deepEqual(nums(drawLink(routeOf(l, () => null), 'end').d), was.map((v, i) => v + (i % 2 ? 500 : 30)))
+  assert.deepEqual(shiftFree(l, [1, 2]).fp, [l.fp[0] + 1, l.fp[1] + 2])
 })

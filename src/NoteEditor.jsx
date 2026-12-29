@@ -6,22 +6,23 @@ import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
-import { drawLink, route } from './links.js'
+import { drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, letGo, routeOf, shiftFree } from './links.js'
 import { fitText } from './fit.js'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
 const SHAPES = { rectangle: 'Rectangle', triangle: 'Triangle', circle: 'Circle' }
-// Ids of what moves with an item: itself, or for a link (no position of its own) everything at its ends, links included.
-const ends = (page, id) => { const l = page.links.find((k) => k.id === id); return l ? [...ends(page, l.from), ...ends(page, l.to)] : [id] }
+// Ids of what moves with an item: itself, and for a link everything at its joined ends, links included.
+const ends = (page, id) => { const l = page.links.find((k) => k.id === id); return l ? [id, ...[l.from, l.to].filter(Boolean).flatMap((i) => ends(page, i))] : [id] }
 // Ids of links that end on a removed id, or on a link removed with it.
 const dangling = (links, gone) => {
   const ids = new Set(gone)
   for (let n = -1; n !== ids.size;) { n = ids.size; links.forEach((l) => (ids.has(l.from) || ids.has(l.to)) && ids.add(l.id)) }
   return ids
 }
-// Page with the item being dragged shifted by d.
-const moved = (page, { kind, key, ids: all, d: [dx, dy] }) => {
+// Page with the item being dragged shifted by d. A link dragged by itself (at: how it was drawn) comes off the items it joined.
+const moved = (page, { kind, key, ids: all, at: drawn, d: [dx, dy] }) => {
+  if (drawn) return dx || dy ? { ...page, links: page.links.map((l, i) => (i === key ? letGo(l, drawn, [dx, dy]) : l)) } : page
   const ids = all ?? ends(page, page[`${kind}s`][key].id)
   const shift = ([x, y]) => [x + dx, y + dy]
   const at = (it) => (ids.includes(it.id) ? { ...it, x: it.x + dx, y: it.y + dy } : it)
@@ -32,6 +33,7 @@ const moved = (page, { kind, key, ids: all, d: [dx, dy] }) => {
     shapes: page.shapes.map(at),
     paths: page.paths.map((pa) => (ids.includes(pa.id) ? { ...pa, pts: pa.pts.map((q) => ({ ...q, p: shift(q.p) })) } : pa)),
     stickers: page.stickers.map(at),
+    links: page.links.map((l) => (ids.includes(l.id) ? shiftFree(l, [dx, dy]) : l)),
   }
 }
 // Where a pointer position lands on the border of box b, as fractions [u, v] of its width and height (a link's fixed end).
@@ -167,7 +169,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const [drag, setDrag] = useState(null) // move tool: { kind: 'link'|'stroke'|'text'|'shape', key, from: [x, y], d: [dx, dy] }
   const [liveShape, setLiveShape] = useState(null) // shape tool: { from, to } while dragging
   const [liveLine, setLiveLine] = useState(null) // line tool: { from, to } while dragging
-  const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
+  const [linking, setLinking] = useState(null) // link tool: { from: item id, or fp: [x, y] when started on empty canvas, tp: [x, y] }
   const [selected, setSelected] = useState(null) // move tool: id of the clicked item
   const [group, setGroup] = useState([]) // move tool: ids of two or more selected items (then `selected` is null)
   const [marquee, setMarquee] = useState(null) // move tool: marquee { from, to } dragged over empty canvas
@@ -180,16 +182,16 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const [penDrag, setPenDrag] = useState(false) // pen tool: pulling the handles of the last anchor
   const [pe, setPe] = useState(null) // move tool: dragging an anchor/handle of the selected path: { k: path index, i: anchor, mode: 'p'|'h', s: handle side, pts, moved }
   const [ptSel, setPtSel] = useState(null) // move tool: selected anchor of the selected path
-  const [anc, setAnc] = useState(null) // move tool: dragging a link end along the border of its item: { i: link index, end: 'fa'|'ta', a: [u, v] }
+  const [anc, setAnc] = useState(null) // move tool: dragging a link end: { i: link index, end: 'fa'|'ta', l: the link as it would be dropped, null until it moves }
   const shown0 = cut ?? (pe ? { ...page, paths: page.paths.map((pa, n) => (n === pe.k ? { ...pa, pts: pe.pts } : pa)) } : rs ? resized(page, rs) : drag ? moved(page, drag) : page)
-  const shown = anc ? { ...shown0, links: shown0.links.map((l, i) => (i === anc.i ? { ...l, [anc.end]: anc.a } : l)) } : shown0
+  const shown = anc?.l ? { ...shown0, links: shown0.links.map((l, i) => (i === anc.i ? anc.l : l)) } : shown0
   const links = page.links
   // Everything a link can join: [{ id, kind, bounds }], in drawing order.
   const items = [['stroke', 'strokes'], ['text', 'texts'], ['shape', 'shapes'], ['sticker', 'stickers'], ['path', 'paths']].flatMap(([kind, list]) => shown[list].map((it, i) => ({ id: it.id, kind, i, b: bounds(it, kind) })))
   shown.links.forEach((l, i) => { // a link is itself linkable, at the middle of its line (only earlier links can be its ends)
-    const a = items.find((it) => it.id === l.from), z = items.find((it) => it.id === l.to)
-    if (!a || !z) return
-    const [x, y] = drawLink(route(a.b, z.b, l), l.arrow).mid
+    const r = linkRoute(l)
+    if (!r) return
+    const [x, y] = drawLink(r, l.arrow).mid
     items.push({ id: l.id, kind: 'link', i, b: { x: x - 6, y: y - 6, w: 12, h: 12 } })
   })
   const gs = page.groups ?? [] // [{ id, ids }]: items that select and move together
@@ -199,10 +201,20 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     const next = expand(toggle ? (ids.includes(toggle) ? ids.filter((x) => !mates.includes(x)) : [...ids, ...mates]) : ids)
     setGroup(next.length > 1 ? next : []); setSelected(next.length === 1 ? next[0] : null)
   }
-  const byId = (id) => items.find((it) => it.id === id)
-  const itemAt = (e) => { // the link-able item under a pointer event, top-most first
+  function byId(id) { return items.find((it) => it.id === id) }
+  function linkRoute(l) { return routeOf(l, (id) => byId(id)?.b) }
+  const itemAt = (e, but) => { // the link-able item under a pointer event, top-most first; `but` is a link to look through
     const els = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest?.('[data-move]')?.dataset.move.split(':')).filter(Boolean)
-    return els[0] && shown[`${els[0][0]}s`][els[0][1]]?.id
+    return els.map(([k, i]) => shown[`${k}s`][i]?.id).find((id) => id !== but)
+  }
+  const joined = (a, b, but) => links.some((l) => l.id !== but && ((l.from === a && l.to === b) || (l.from === b && l.to === a)))
+  // Link i with an end taken to p: joined to the item there, still on its own item while close to it, else free.
+  const dropEnd = (i, end, p, id) => {
+    const l = links[i], other = itemOf(l, end === 'fa' ? 'ta' : 'fa'), own = itemOf(l, end), it = byId(id), b = byId(own)?.b, near = 12 / zoom
+    // a link can only end on links before it (see items), and not twice on one item or on a pair already linked
+    if (it && id !== other && (it.kind !== 'link' || it.i < i) && !(other && joined(id, other, l.id))) return joinEnd(l, end, id, snap(it.b, p))
+    if (b && p[0] >= b.x - near && p[0] <= b.x + b.w + near && p[1] >= b.y - near && p[1] <= b.y + b.h + near) return joinEnd(l, end, own, snap(b, p))
+    return freeEnd(l, end, p)
   }
 
   const finish = (closed = false) => {
@@ -223,7 +235,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       const end = e.target.dataset?.anchor
       if (end) { // an end handle of the selected link
         e.currentTarget.setPointerCapture(e.pointerId)
-        return setAnc({ i: byId(selected).i, end, a: shown.links[byId(selected).i][end] ?? [.5, .5] })
+        return setAnc({ i: byId(selected).i, end, l: null })
       }
       const { pt, hd } = e.target.dataset ?? {}
       if (pt != null || hd != null) { // an anchor or handle of the selected path
@@ -246,13 +258,12 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       if (!kind) { pick([]); return setMarquee({ from: point(e), to: point(e) }) } // empty canvas: clear, and start a marquee
       const many = group.includes(id) // dragging a member moves the whole group
       if (!many) pick([id])
-      return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0], ...(many && { ids: group.flatMap((g) => ends(page, g)) }) })
+      return setDrag({ kind, key: Number(key), from: point(e), d: [0, 0], ...(many ? { ids: group.flatMap((g) => ends(page, g)) } : kind === 'link' && { at: linkRoute(links[key]) }) })
     }
     if (tool === 'link') {
       const from = itemAt(e)
-      if (!from) return
       e.currentTarget.setPointerCapture(e.pointerId)
-      return setLinking({ from, to: point(e) })
+      return setLinking({ ...(from ? { from } : { fp: point(e) }), start: point(e), tp: point(e) })
     }
     if (tool === 'pen') {
       const p = point(e), first = draft?.pts[0]
@@ -294,15 +305,16 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       const w = Math.max(8, cx ? px - fx : fx - px), h = Math.max(8, cy ? py - fy : fy - py) // no flipping past the fixed corner
       return setRs({ ...rs, n: { x: cx ? fx : fx - w, y: cy ? fy : fy - h, w, h } })
     }
-    if (anc) {
-      const l = shown.links[anc.i]
-      return setAnc({ ...anc, a: snap(byId(anc.end === 'fa' ? l.from : l.to).b, point(e)) })
-    }
+    if (anc) return setAnc({ ...anc, l: dropEnd(anc.i, anc.end, point(e), itemAt(e, links[anc.i].id)) })
     if (tool === 'move' && !drag) { const [k, i] = e.target.closest('[data-move]')?.dataset.move.split(':') ?? []; setHover(k ? shown[`${k}s`][i]?.id : null) }
     if (marquee) return setMarquee({ ...marquee, to: point(e) })
-    if (drag) { const p = point(e); return setDrag({ ...drag, d: [p[0] - drag.from[0], p[1] - drag.from[1]] }) }
+    if (drag) {
+      const p = point(e), d = [p[0] - drag.from[0], p[1] - drag.from[1]]
+      if (drag.at && !drag.off && Math.hypot(...d) < 6 / zoom) return // a shaky click does not pull a link off its items
+      return setDrag({ ...drag, off: true, d })
+    }
     if (cut) return setCut(rub(cut, point(e), links, rubSize))
-    if (linking) return setLinking({ ...linking, to: point(e) })
+    if (linking) return setLinking({ ...linking, tp: point(e) })
     if (liveShape) return setLiveShape({ ...liveShape, to: point(e) })
     if (liveLine) return setLiveLine({ ...liveLine, to: point(e) })
     if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
@@ -313,7 +325,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     setPenDrag(false)
     if (marquee) {
       const [x0, x1] = [marquee.from[0], marquee.to[0]].sort((a, b) => a - b), [y0, y1] = [marquee.from[1], marquee.to[1]].sort((a, b) => a - b)
-      pick(items.filter(({ kind, b }) => kind !== 'link' && b.x <= x1 && b.x + b.w >= x0 && b.y <= y1 && b.y + b.h >= y0).map((it) => it.id))
+      const ids = items.filter(({ kind, b }) => kind !== 'link' && b.x <= x1 && b.x + b.w >= x0 && b.y <= y1 && b.y + b.h >= y0).map((it) => it.id)
+      // a link follows the items it joins, so only one with a free end is picked, when all of it is in the box
+      const inBox = (l) => ['fa', 'ta'].every((end) => { const p = freeAt(l, end); return p ? p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 : ids.includes(itemOf(l, end)) })
+      pick([...ids, ...links.filter((l) => isFree(l) && inBox(l)).map((l) => l.id)])
       setMarquee(null)
     }
     if (pe) { if (pe.moved) onChange(shown); setPe(null) }
@@ -322,17 +337,18 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       if (rs.n !== rs.b) onChange(rs.kind === 'text' ? { ...shown, texts: shown.texts.map((t, i) => (i === rs.key ? fit(t) : t)) } : shown)
       setRs(null)
     }
-    if (anc) { onChange(shown); setAnc(null) }
+    if (anc) { if (anc.l) onChange(shown); setAnc(null) }
     if (drag) {
       if (drag.d[0] || drag.d[1]) onChange(shown)
       setDrag(null)
     }
     if (linking) {
-      const to = itemAt(e)
-      const dup = (l) => (l.from === linking.from && l.to === to) || (l.to === linking.from && l.from === to)
-      if (to === linking.from) { // a plain click on a link sets its arrowhead
+      const to = itemAt(e), { from, fp, start } = linking, tp = point(e)
+      if (to && to === from) { // a plain click on a link sets its arrowhead
         if (links.some((l) => l.id === to)) onChange({ ...page, links: links.map((l) => l.id === to ? { ...l, arrow: arrowKind } : l) })
-      } else if (to && !links.some(dup)) onChange({ ...page, links: [...links, { id: uid(), from: linking.from, to, arrow: arrowKind }] })
+      } else if (from && to ? !joined(from, to) : Math.hypot(tp[0] - start[0], tp[1] - start[1]) >= 8) { // an end on empty canvas is free; ignore a plain click there
+        onChange({ ...page, links: [...links, { id: uid(), ...(from ? { from } : { fp }), ...(to ? { to } : { tp }), arrow: arrowKind }] })
+      }
       setLinking(null)
     }
     if (liveShape) {
@@ -414,7 +430,6 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
-  const linkRoute = (l) => route(byId(l.from).b, byId(l.to).b, l)
   // A new text takes the toolbar color; a re-opened one keeps its own.
   const pendingColor = pending?.idx == null ? color : pending.color ?? 'currentColor'
   const commitText = (value) => {
@@ -521,8 +536,9 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           {/* userSpaceOnUse: a straight stroke has a zero-height bbox, which would clip a bbox-relative filter region away */}
           <defs><filter id="pencil" filterUnits="userSpaceOnUse" x="-20000" y="-20000" width="40000" height="40000"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="3" result="d" /><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.5 1.9" result="g" /><feComposite in="d" in2="g" operator="in" /></filter></defs>
           {shown.links.map((l, i) => {
-            if (!byId(l.from) || !byId(l.to)) return null
-            const { d, heads } = drawLink(linkRoute(l), l.arrow)
+            const r = linkRoute(l)
+            if (!r) return null
+            const { d, heads } = drawLink(r, l.arrow)
             return (
               <g key={`l${i}`} data-move={`link:${i}`} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
                 <path d={d} fill="none" stroke="currentColor" strokeWidth="2" />
@@ -531,7 +547,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               </g>
             )
           })}
-          {linking && byId(linking.from) && <path d={drawLink(route(byId(linking.from).b, { x: linking.to[0], y: linking.to[1], w: 0, h: 0 })).d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {linking && linkRoute(linking) && <path d={drawLink(linkRoute(linking)).d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
           {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
             <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
               <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, color: sh.textColor, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{inline(sh.text)}</div></div>
@@ -555,7 +571,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             return (
               <>
                 <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" />
-                {anc && (() => { const t = byId(anc.end === 'fa' ? shown.links[anc.i].from : shown.links[anc.i].to).b; return <rect x={t.x} y={t.y} width={t.w} height={t.h} fill="var(--gr-color-text-default)" fillOpacity=".08" stroke="var(--gr-color-text-default)" strokeWidth={2 / zoom} pointerEvents="none" /> })()}
+                {anc && byId(itemOf(shown.links[anc.i], anc.end)) && (() => { const t = byId(itemOf(shown.links[anc.i], anc.end)).b; return <rect x={t.x} y={t.y} width={t.w} height={t.h} fill="var(--gr-color-text-default)" fillOpacity=".08" stroke="var(--gr-color-text-default)" strokeWidth={2 / zoom} pointerEvents="none" /> })()}
                 {kind === 'link' && (() => { const l = shown.links[byId(selected).i]; const { s, t } = linkRoute(l); return [s.p, t.p].map((p, n) => <circle key={n} data-anchor={n ? 'ta' : 'fa'} cx={p[0]} cy={p[1]} r={(anc?.end === (n ? 'ta' : 'fa') ? 8 : 6) / zoom} fill={anc?.end === (n ? 'ta' : 'fa') ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />) })()}
                 {kind === 'path' && shown.paths[byId(selected).i].pts.map((q, i) => (
                   <Fragment key={`a${i}`}>

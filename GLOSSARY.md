@@ -25,7 +25,7 @@ Free text placed at a point on a canvas, as annotation.
 _Avoid_: Label
 
 **Link**:
-A curved connection between two items (stroke, Text or shape) on a canvas, with an arrowhead at no end, either end or both.
+A curved connection on a canvas, with an arrowhead at no end, either end or both. Each end is joined to an item (stroke, Text or shape) or free, at a point of its own.
 _Avoid_: Edge, connector
 
 **Mind map**:
