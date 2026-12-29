@@ -41,6 +41,7 @@ const OPTIONS = [
 ]
 const KEYS = [
   ['Esc', 'Cancel the element being created, edited or linked.'],
+  ['5', 'Select the Link tool.'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).'],
   ['Delete', 'Delete the selected item (Move tool).'],
   ['Tab', 'Copy the selected shape, without text, linked to the copy by an arrow (Move tool).'],
