@@ -5,12 +5,12 @@ const S = ({ title, children }) => <Card variant="outlined"><Card.Header><Card.T
 
 const TOOLS = [
   ['Hand', 'Pan the canvas by dragging. The middle mouse button pans temporarily with any tool.'],
-  ['Select', 'Select, drag and resize items (corner handles). Shift+click items, or drag a box over empty canvas, to select several: they move and delete together. Double-click a text or sticker to edit it. Drag a link end off its item to unlink it: it stays where you drop it, or joins the item you drop it on. Drag the link itself to take both ends off. A shape you just drew is selected automatically; press Tab to copy the selected shape, without text, next to it (on a free spot, so repeated Tabs make several branches) with an arrow link pointing to the copy; double-click a shape to type text (Tab inside the text saves it and adds another linked shape to type in) (horizontal and vertical alignment are in the options bar).'],
+  ['Select', 'Select, drag and resize items (corner handles). Shift+click items, or drag a box over empty canvas, to select several: they move and delete together. Double-click a text or sticker to edit it. Drag a link end off its item to unlink it: it stays where you drop it, or joins the item you drop it on. Drag the link itself to take both ends off. A shape you just drew is selected automatically; press Tab to copy the selected shape, without text, next to it (on a free spot, so repeated Tabs make several branches) with an arrow link pointing to the copy; double-click a shape to type text (Tab inside the text saves it and adds another linked shape to type in) (horizontal and vertical alignment are in the options bar). On a text, selected or being typed, Tab opens a new linked text beside it to type in; it is kept once it has text, and Esc drops it.'],
   ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
   ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with the Select tool to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
   ['Line', 'Drag to draw a straight line, with color, weight and stroke type. Afterwards the Select tool takes over with the new line selected: drag either end to adjust it.'],
   ['Shape', 'Drag to draw a rectangle, circle or triangle, with color, stroke type and border radius. Afterwards the Select tool takes over with the new shape selected, ready for Tab to copy it.'],
-  ['Text', 'Click to place free text, with color and alignment. The box always fits the text: it follows what you type and the font and size you pick. Drag a corner handle to set the width where lines wrap.'],
+  ['Text', 'Click to place free text, with color and alignment. The box always fits the text: it follows what you type and the font and size you pick. Drag a corner handle to set the width where lines wrap. Afterwards the Select tool takes over with the new text selected, ready for Tab to add a linked one.'],
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Select tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Drag from one item to another to connect them with a curved line; an end on empty canvas stays free, so a link can also stand alone. Choose arrowheads at no end, either end or both (mind maps). Arrowheads point up, down, left or right, after the side of the item they touch. When an item moves, the line switches sides so that it does not cross the items it joins.'],
@@ -47,7 +47,7 @@ const KEYS = [
   ['5', 'Select the Link tool.'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).'],
   ['Delete', 'Delete the selected item (Select tool).'],
-  ['Tab', 'Copy the selected shape, without text, linked to the copy by an arrow (Select tool).'],
+  ['Tab', 'Copy the selected shape, without text, linked to the copy by an arrow (Select tool). On a text, add a new text linked by an arrow and type in it.'],
   ['Ctrl+B / Ctrl+I', 'While typing in a text or shape, make the selected words bold / italic (the B and I buttons above the box do the same; press again to undo).'],
   ['Double-click', 'Edit a text or sticker (Select tool).'],
   ['Middle mouse + drag', 'Pan the canvas with any tool.'],
