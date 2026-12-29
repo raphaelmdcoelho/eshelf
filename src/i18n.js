@@ -31,6 +31,7 @@ const PT = {
   'Back to calendar': 'Voltar ao calendário', 'Previous month': 'Mês anterior', 'Next month': 'Próximo mês',
   // editor
   Notes: 'Notas', 'New note': 'Nova nota', 'Note name': 'Nome da nota', 'Item name': 'Nome do item', 'Item Name': 'Nome do item', 'Click to rename': 'Clique para renomear',
+  'Export PDF': 'Exportar PDF',
   'Add item': 'Adicionar item', 'Item information': 'Informações do item', Save: 'Salvar', Summary: 'Sumário', page: 'página', pages: 'páginas',
   Previous: 'Anterior', Next: 'Próxima', 'Previous page': 'Página anterior', 'Next page': 'Próxima página', 'Add page': 'Adicionar página',
   'Remove page': 'Remover página', 'Remove current page': 'Remover página atual', Pagination: 'Paginação', 'Zoom in': 'Aumentar zoom', 'Zoom out': 'Diminuir zoom', Zoom: 'Zoom',
@@ -99,6 +100,7 @@ const PT = {
   'Markdown, checklist or text. Sets the type of new stickers, or of the selected one.': 'Markdown, lista de tarefas ou texto. Define o tipo dos novos adesivos, ou do selecionado.',
   'None, end, start or both. Sets new links, or the selected link.': 'Nenhuma, no fim, no início ou ambas. Vale para novas ligações, ou a selecionada.',
   '5, 10, 20 or 40 px. Rubber only.': '5, 10, 20 ou 40 px. Só no Apagador.',
+  'Export PDF, on a note\'s summary (every sheet, one per PDF page) or on an unbound page, opens the print dialog: choose “Save as PDF” there.': 'Exportar PDF, no sumário de uma nota (todas as folhas, uma por página do PDF) ou em uma página avulsa, abre a janela de impressão: escolha “Salvar como PDF” nela.',
 }
 let lang = localStorage.getItem('lang') ?? (navigator.language?.toLowerCase().startsWith('pt') ? 'pt-BR' : 'en')
 export const getLang = () => lang

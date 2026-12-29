@@ -158,3 +158,42 @@ body:has(.over),
   box-shadow: none;
   filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.25));
 }
+
+/* PDF export (ExportPdf.jsx): off screen rather than hidden, so the sheets can be measured; on paper, only they show. */
+.print-root {
+  position: absolute;
+  left: -100000px;
+  top: 0;
+  width: 277mm;
+  color: #000;
+  text-align: left;
+}
+.print-sheet h1 {
+  margin: 0 0 4mm;
+  font-size: 14px;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  body:has(.print-root) {
+    background: #fff !important; /* App sets it inline */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body:has(.print-root) > :not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    position: static;
+    width: auto;
+  }
+  .print-sheet {
+    break-inside: avoid;
+  }
+  .print-sheet + .print-sheet {
+    break-before: page;
+  }
+}
