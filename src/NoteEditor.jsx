@@ -397,6 +397,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     const ctl = (box, p, q) => (upright(box, p, q) ? `${p.x} ${my}` : `${mx} ${p.y}`)
     return `M${a.x} ${a.y} C${ctl(from.b, a, b)} ${ctl(to.b ?? { ...b, w: 0, h: 0 }, b, a)} ${b.x} ${b.y}`
   }
+  // A new text takes the toolbar color; a re-opened one keeps its own.
+  const pendingColor = pending?.idx == null ? color : pending.color ?? 'currentColor'
   const commitText = (value) => {
     const { idx, x, y, w, h, id } = pending
     const text = value.trim()
@@ -404,7 +406,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     if (list === 'shapes') { onChange({ ...page, shapes: page.shapes.map((s, i) => (i === idx ? { ...s, text } : s)) }); return setPending(null) }
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
-      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size }), ...(list === 'stickers' && { type: pending.type }) }] })
+      onChange({ ...page, [list]: [...rest, { id: id ?? uid(), x, y, w, h, text, ...(list === 'texts' && { color: pendingColor, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size }), ...(list === 'stickers' && { type: pending.type }) }] })
       if (idx == null) onTool('move') // a newly created element hands over to the move tool
     }
     else if (idx != null) onChange(without(list, idx))
@@ -552,7 +554,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           </g>
         </svg>
         {pending && (
-          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? color : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
+          <div style={{ position: 'absolute', left: pending.x * zoom + pan[0], top: pending.y * zoom + pan[1], width: pending.w * zoom, height: pending.h * zoom, borderWidth: 1, borderStyle: 'solid', borderColor: 'var(--gr-color-text-default)', color: pending.list === 'texts' ? pendingColor : 'var(--gr-color-text-default)', background: 'transparent', boxSizing: 'border-box', ...(pending.list === 'stickers' && { background: 'var(--sticker-bg)' }) }}>
             {pending.list !== 'stickers' && (
               <div style={{ position: 'absolute', bottom: '100%', left: 0, marginBottom: 4, display: 'flex', gap: 4 }}>
                 {[['**', 'B', tr('Bold'), { fontWeight: 700 }], ['*', 'I', tr('Italic'), { fontStyle: 'italic' }]].map(([m, l, title, st]) => (
