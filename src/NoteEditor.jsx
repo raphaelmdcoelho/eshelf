@@ -8,7 +8,7 @@ import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
 import { drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, letGo, routeOf, shiftFree } from './links.js'
 import { fitText } from './fit.js'
-import ExportPdf from './ExportPdf.jsx'
+import ExportMenu from './ExportMenu.jsx'
 
 const newPage = () => ({ strokes: [], texts: [], links: [], shapes: [], stickers: [], paths: [] })
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
@@ -1187,7 +1187,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
               <Toolbar.Bar aria-label={tr('Note toolbar')} style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
             </Toolbar>
           </div>
-          <ExportPdf name={title || tr('New note')} disabled={!items.length} sheets={items.flatMap((it) => it.pages.map((page, p) => ({ heading: `${it.title} — ${tr('Page')} ${p + 1} / ${it.pages.length}`, page })))} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }} />
+          <ExportMenu name={title || tr('New note')} disabled={!items.length} sheets={items.flatMap((it) => it.pages.map((page, p) => ({ heading: `${it.title} — ${tr('Page')} ${p + 1} / ${it.pages.length}`, page })))} />
           {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
           <Button onClick={() => setAdding(true)} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{tr('Add item')}</Button>
         </div>
