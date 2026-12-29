@@ -67,6 +67,7 @@ const PT = {
   'Zoom the canvas out and in.': 'Diminui e aumenta o zoom da tela.',
   'Cancel the element being created, edited or linked.': 'Cancela o elemento sendo criado, editado ou ligado.',
   'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with Move to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.': 'Clique para adicionar âncoras de canto, clique e arraste para adicionar uma âncora suave e puxar suas alças; clique na primeira âncora para fechar o caminho, Enter ou Esc para terminar. Selecione o caminho com Mover para editá-lo: arraste âncoras e alças, clique duas vezes numa âncora para alternar canto/suave, clique duas vezes no caminho para adicionar uma âncora, Delete numa âncora a remove. Cor, espessura e tipo de traço como em Desenhar.',
+  'Select the Link tool.': 'Seleciona a ferramenta Ligação.',
   'Delete the selected item (Move tool).': 'Exclui o item selecionado (ferramenta Mover).', 'Edit a text or sticker (Move tool).': 'Edita um texto ou adesivo (ferramenta Mover).',
   'Copy the selected shape, without text, linked to the copy by an arrow (Move tool).': 'Copia a forma selecionada, sem texto, ligada à cópia por uma seta (ferramenta Mover).',
   'Pan the canvas with any tool.': 'Move a tela com qualquer ferramenta.', 'Confirm a rename.': 'Confirma a renomeação.',

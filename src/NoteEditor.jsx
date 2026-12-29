@@ -690,6 +690,7 @@ function ChecklistEditor({ text, size, onCommit, onCancel }) {
 }
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
 const GROUPS = [[['hand', 'Hand'], ['move', 'Move']], [['draw', 'Draw'], ['pen', 'Pen'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
+const TOOL_KEYS = { link: '5' } // tool -> the key that selects it, also shown on its button
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
 const VALIGNS = { top: 'flex-start', middle: 'center', bottom: 'flex-end' } // vertical alignment -> flex justify
@@ -758,6 +759,15 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   const al = it?.align ?? (it && kind === 'shape' ? 'center' : 'left')
   const st = it ? it.type ?? 'markdown' : stickerType
   const setSt = (v) => (it ? sel.edit({ type: v }) : setStickerType(v))
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return
+      const hit = Object.keys(TOOL_KEYS).find((k) => TOOL_KEYS[k] === e.key)
+      if (hit) setTool(hit)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [setTool])
   return (
     <Toolbar>
       <Toolbar.Bar aria-label={tr('Note toolbar')}>
@@ -765,8 +775,9 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
           <Fragment key={g}>
             {g > 0 && <Separator />}
             {group.map(([t, label]) => (
-              <Toolbar.Button key={t} aria-label={tr(label)} title={tr(label)} aria-pressed={tool === t} style={tool === t ? PRESSED : undefined} onClick={() => setTool(t)}>
+              <Toolbar.Button key={t} aria-label={tr(label)} title={TOOL_KEYS[t] ? `${tr(label)} (${TOOL_KEYS[t]})` : tr(label)} aria-keyshortcuts={TOOL_KEYS[t]} aria-pressed={tool === t} style={{ position: 'relative', ...(tool === t && PRESSED) }} onClick={() => setTool(t)}>
                 <Icon name={t} />
+                {TOOL_KEYS[t] && <span aria-hidden="true" style={{ position: 'absolute', right: 3, bottom: 2, fontSize: 9, lineHeight: 1, pointerEvents: 'none' }}>{TOOL_KEYS[t]}</span>}
               </Toolbar.Button>
             ))}
           </Fragment>
