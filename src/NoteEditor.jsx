@@ -108,9 +108,9 @@ const ShapeMark = ({ s, hit }) => {
 // Page with the paths ps merged into the first one (see subs).
 const join = (page, ps) => ({ ...page, paths: page.paths.filter((pa) => !ps.slice(1).includes(pa)).map((pa) => (pa === ps[0] ? { ...pa, pts: [...pa.pts, ...ps.slice(1).flatMap((b) => b.pts.map((q, k) => (k ? q : { ...q, m: true, c: b.closed })))] } : pa)) })
 const uid = () => Math.random().toString(36).slice(2)
-// Copy of a shape for Tab: no text, placed to its right at the first row (same row, then below, above, ...) that no shape occupies.
-const branch = (shapes, sh) => {
-  const { text, ...rest } = sh, hit = (y) => shapes.some((o) => o.x < sh.x + sh.w * 2 + 60 && o.x + o.w > sh.x + sh.w + 60 && o.y < y + sh.h && o.y + o.h > y)
+// Copy of a shape or text for Tab: no text, placed to its right at the first row (same row, then below, above, ...) that none of `others` occupies.
+const branch = (others, sh) => {
+  const { text, ...rest } = sh, hit = (y) => others.some((o) => o.x < sh.x + sh.w * 2 + 60 && o.x + o.w > sh.x + sh.w + 60 && o.y < y + sh.h && o.y + o.h > y)
   let k = 0, y = sh.y
   while (hit(y)) { k++; y = sh.y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (sh.h + 30) }
   return { ...rest, id: uid(), x: sh.x + sh.w + 60, y }
@@ -160,10 +160,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // The text being typed, with `live`: its box fitted to the raw text (markers included) as the textarea shows it.
   const typing = (p, value) => {
     const f = fitText(canvas.current, p, {}, () => [value + (!value || value.endsWith('\n') ? '\u200b' : '')], (f) => FONTS[f], zoom)
-    return { ...p, wrap: f.wrap, live: { x: f.x, y: f.y, w: f.w, h: f.h } }
+    return { ...p, wrap: f.wrap, live: { x: p.from ? p.x : f.x, y: f.y, w: f.w, h: f.h } } // a branch only grows away from the text it comes from
   }
   const [live, setLive] = useState(null) // stroke being drawn
-  const [pending, setPending] = useState(null) // text being typed
+  const [pending, setPending] = useState(null) // text being typed; `from`: id of the text it branches off (Tab), linked to it once saved
   const [pan, setPan] = useState([0, 0]) // view offset; strokes/texts are stored in world coords, so the canvas is unbounded
   const [grab, setGrab] = useState(null) // hand drag: pointer + pan at press
   const [drag, setDrag] = useState(null) // move tool: { kind: 'link'|'stroke'|'text'|'shape', key, from: [x, y], d: [dx, dy] }
@@ -404,6 +404,11 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     const t = page.texts[i]
     return typing({ list: 'texts', ...t, wrap: fit(t).wrap, idx: i }, t.text)
   }
+  // Tab on text t of page pg: type in a new text of the same style beside it. An empty text is never saved, so the link waits for the text too.
+  const branchText = (pg, t) => {
+    setSelected(t.id)
+    setPending(typing({ list: 'texts', ...branch([...pg.texts, ...pg.shapes], t), text: '', w: 0, align: t.align ?? 'left', wrap: fit(t).wrap, from: t.id }, ''))
+  }
   // Move tool: double-clicking a text or sticker re-opens it for editing.
   const sel2 = () => page.paths.find((pa) => pa.id === selected)
   const edit = (e) => {
@@ -430,18 +435,24 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
-  // A new text takes the toolbar color; a re-opened one keeps its own.
-  const pendingColor = pending?.idx == null ? color : pending.color ?? 'currentColor'
-  const commitText = (value) => {
-    const { idx, x, y, w, h, id } = pending
+  // A new text takes the toolbar color; a re-opened one keeps its own, and a branch has that of the text it comes from.
+  const pendingColor = pending?.idx == null && !pending?.from ? color : pending.color ?? 'currentColor'
+  const commitText = (value, next) => { // next: go on typing in a text branching off this one
+    const { idx, x, y, w, h, id, from } = pending
     const text = value.trim()
     const { list } = pending
     if (list === 'shapes') { onChange({ ...page, shapes: page.shapes.map((s, i) => (i === idx ? { ...s, text } : s)) }); return setPending(null) }
     const rest = page[list].filter((_, i) => i !== idx)
     if (text || list === 'stickers') {
       const it = { id: id ?? uid(), x, y, w, h, text }
-      onChange({ ...page, [list]: [...rest, list === 'texts' ? fit({ ...it, color: pendingColor, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size, wrap: pending.wrap }) : { ...it, type: pending.type }] })
-      if (idx == null) onTool('move') // a newly created element hands over to the move tool
+      const done = list === 'texts' ? { ...fit({ ...it, color: pendingColor, align: pending.align, valign: pending.valign, font: pending.font, size: pending.size, wrap: pending.wrap }), ...(from && { x }) } : { ...it, type: pending.type }
+      const pg = { ...page, [list]: [...rest, done], ...(from && { links: [...links, { id: uid(), from, to: done.id, arrow: 'end' }] }) }
+      onChange(pg)
+      if (idx == null && tool !== 'move') { // a newly created element hands over to the move tool, a text selected and ready for Tab
+        if (list === 'texts') selectNext.current = done.id
+        onTool('move')
+      }
+      if (next) return branchText(pg, done)
     }
     else if (idx != null) onChange(without(list, idx))
     setPending(null)
@@ -459,6 +470,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         const sh = page.shapes[it.i], copy = branch(page.shapes, sh)
         onChange({ ...page, shapes: [...page.shapes, copy], links: [...links, { id: uid(), from: sh.id, to: copy.id, arrow: 'end' }] })
         return setSelected(copy.id)
+      }
+      if (e.key === 'Tab' && it?.kind === 'text' && tool === 'move' && !pending && !e.target.closest?.('input,textarea')) {
+        e.preventDefault()
+        return branchText(page, page.texts[it.i])
       }
       if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLiveLine(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
@@ -548,6 +563,12 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             )
           })}
           {linking && linkRoute(linking) && <path d={drawLink(linkRoute(linking)).d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="6 4" />}
+          {pending?.from && (() => { // the link a branching text will get
+            const r = routeOf({ from: pending.from, to: pending.id }, (id) => (id === pending.id ? pending.live ?? bounds(pending, 'text') : byId(id)?.b))
+            if (!r) return null
+            const { d, heads } = drawLink(r, 'end')
+            return <g pointerEvents="none"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" />{heads.map((h, n) => <path key={n} d={h} fill="currentColor" />)}</g>
+          })()}
           {shown.shapes.map((sh, i) => sh.text && !(pending?.list === 'shapes' && pending.idx === i) && (
             <foreignObject key={`st${sh.id}`} {...crisp(sh, zoom)} pointerEvents="none">
               <div style={{ zoom, width: sh.w, height: sh.h, display: 'flex', flexDirection: 'column', justifyContent: VALIGNS[sh.valign ?? 'middle'], padding: '0 12px', boxSizing: 'border-box' }}><div style={{ font: 'inherit', fontFamily: FONTS[sh.font], fontSize: sh.size ?? 18, color: sh.textColor, whiteSpace: 'pre-wrap', overflow: 'hidden', wordBreak: 'break-word', textAlign: sh.align ?? 'center', maxHeight: '100%' }}>{inline(sh.text)}</div></div>
@@ -619,6 +640,12 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                   onChange({ ...page, shapes: [...page.shapes.map((s, i) => (i === pending.idx ? { ...s, text: e.target.value.trim() } : s)), copy], links: [...links, { id: uid(), from: sh.id, to: copy.id, arrow: 'end' }] })
                   setSelected(copy.id)
                   return setPending({ list: 'shapes', ...copy, idx: page.shapes.length, text: '', align: copy.align ?? 'center' })
+                }
+                if (e.key === 'Tab' && pending.list === 'texts') { // the same from a text; an empty one has nothing to branch off
+                  e.preventDefault()
+                  if (!e.target.value.trim()) return
+                  e.target.dataset.done = 1
+                  return commitText(e.target.value, true)
                 }
                 if ((e.ctrlKey || e.metaKey) && 'bi'.includes(e.key.toLowerCase()) && pending.list !== 'stickers') { e.preventDefault(); wrapSel(e.target, e.key.toLowerCase() === 'b' ? '**' : '*') }
                 if (e.key === 'Escape') { e.target.dataset.cancel = 1; e.target.blur() } }} // Esc drops the new element (or the edit)
