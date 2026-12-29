@@ -114,6 +114,9 @@ const branch = (shapes, sh) => {
 }
 // Vector path: anchors { p: [x, y], h?: [dx, dy] }; h is the out handle and its mirror the in handle (no h = corner).
 const ctl = (a, b) => [a.p, a.h ? [a.p[0] + a.h[0], a.p[1] + a.h[1]] : a.p, b.h ? [b.p[0] - b.h[0], b.p[1] - b.h[1]] : b.p, b.p]
+// A straight line is a path of two corner anchors, so it is styled, linked and edited like any path.
+const segment = ({ from, to }) => ({ pts: [{ p: from }, { p: to }], closed: false })
+const isLine = (pa) => pa.pts.length === 2 && !pa.pts.some((q) => q.h)
 // A merged path holds several subpaths: an anchor with m: true starts a new one, and its c says whether that subpath is closed.
 const subs = ({ pts, closed }) => pts.reduce((o, q, i) => (!i || q.m ? o.push({ at: i, pts: [q], closed: i ? q.c : closed }) : o.at(-1).pts.push(q), o), [])
 const segs = (path) => subs(path).flatMap(({ at, pts, closed }) => pts.map((a, k) => [a, pts[k + 1] ?? (closed ? pts[0] : null), at + k + 1]).filter(([, b]) => b)) // [from, to, index a new anchor between them takes]
@@ -155,6 +158,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   const [grab, setGrab] = useState(null) // hand drag: pointer + pan at press
   const [drag, setDrag] = useState(null) // move tool: { kind: 'link'|'stroke'|'text'|'shape', key, from: [x, y], d: [dx, dy] }
   const [liveShape, setLiveShape] = useState(null) // shape tool: { from, to } while dragging
+  const [liveLine, setLiveLine] = useState(null) // line tool: { from, to } while dragging
   const [linking, setLinking] = useState(null) // link tool: { from: item id, to: [x, y] }
   const [selected, setSelected] = useState(null) // move tool: id of the clicked item
   const [group, setGroup] = useState([]) // move tool: ids of two or more selected items (then `selected` is null)
@@ -254,6 +258,11 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       const p = point(e)
       return setLiveShape({ from: p, to: p })
     }
+    if (tool === 'line') {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      const p = point(e)
+      return setLiveLine({ from: p, to: p })
+    }
     if (tool === 'rub') {
       e.currentTarget.setPointerCapture(e.pointerId)
       return setCut(rub(page, point(e), links, rubSize))
@@ -287,6 +296,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     if (cut) return setCut(rub(cut, point(e), links, rubSize))
     if (linking) return setLinking({ ...linking, to: point(e) })
     if (liveShape) return setLiveShape({ ...liveShape, to: point(e) })
+    if (liveLine) return setLiveLine({ ...liveLine, to: point(e) })
     if (grab) return setPan([grab[2] + e.clientX - grab[0], grab[3] + e.clientY - grab[1]])
     live && setLive([...live, point(e)])
   }
@@ -318,6 +328,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       const sh = { id: uid(), ...box(liveShape, shapeKind, color, radius, dash) }
       if (sh.w >= 8 && sh.h >= 8) { onChange({ ...page, shapes: [...page.shapes, sh] }); selectNext.current = sh.id; onTool('move') } // ignore a plain click
       setLiveShape(null)
+    }
+    if (liveLine) {
+      const { from, to } = liveLine
+      if (Math.hypot(to[0] - from[0], to[1] - from[1]) >= 8) { // ignore a plain click
+        const pa = { id: uid(), ...segment(liveLine), color, w: weight, dash }
+        onChange({ ...page, paths: [...page.paths, pa] }); selectNext.current = pa.id; onTool('move')
+      }
+      setLiveLine(null)
     }
     if (live) onChange({ ...page, strokes: [...page.strokes, { id: uid(), pts: shape(live, SMOOTHNESS[smooth]), color, w: weight, dash }] })
     setLive(null)
@@ -409,7 +427,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
         onChange({ ...page, shapes: [...page.shapes, copy], links: [...links, { id: uid(), from: sh.id, to: copy.id, arrow: 'end' }] })
         return setSelected(copy.id)
       }
-      if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLinking(null); finish(); return }
+      if (e.key === 'Escape' || (e.key === 'Enter' && draft)) { setLive(null); setLiveShape(null); setLiveLine(null); setLinking(null); finish(); return }
       if (e.key !== 'Delete' || tool !== 'move' || !it || pending || e.target.closest?.('input,textarea')) return
       if (ptSel != null && it.kind === 'path' && page.paths[it.i].pts.length > 2) { // Delete on an anchor removes just that anchor
         onChange({ ...page, paths: page.paths.map((pa, n) => (n === it.i ? { ...pa, pts: pa.pts.filter((_, k) => k !== ptSel).map((q, k) => (k === ptSel && pa.pts[ptSel].m ? { ...q, m: true, c: pa.pts[ptSel].c } : q)) } : pa)) })
@@ -444,7 +462,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
     <div style={{ position: 'fixed', inset: '105px 0 49px', zIndex: -1, pointerEvents: 'auto' }}>
       <div style={{ position: 'relative', height: '100%' }}>
         <svg
-          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'pen' || tool === 'link' || tool === 'shape' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
+          style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none', userSelect: 'none', cursor: tool === 'hand' || grab ? (grab ? 'grabbing' : 'grab') : tool === 'draw' || tool === 'pen' || tool === 'link' || tool === 'shape' || tool === 'line' || tool === 'image' ? 'crosshair' : tool === 'erase' ? 'default' : tool === 'rub' ? 'cell' : tool === 'move' ? 'move' : 'text' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -475,7 +493,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
-          {[...shown.paths, ...(draft ? [{ ...draft, color, w: weight, dash }] : [])].map((pa, i) => (
+          {[...shown.paths, ...(draft ? [{ ...draft, color, w: weight, dash }] : []), ...(liveLine ? [{ ...segment(liveLine), color, w: weight, dash }] : [])].map((pa, i) => (
             <g key={`p${i}`} data-move={`path:${i}`} onClick={() => erase('paths', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
               <path d={pathD(pa)} fill="none" stroke={pa.color ?? 'currentColor'} strokeWidth={pa.w ?? 3} strokeDasharray={dashArray(pa.dash, pa.w ?? 3)} filter={fx(pa.dash)} strokeLinecap="round" strokeLinejoin="round" />
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={pathD(pa)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
@@ -532,7 +550,8 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
                     <rect data-pt={`${i}`} x={q.p[0] - 4 / zoom} y={q.p[1] - 4 / zoom} width={8 / zoom} height={8 / zoom} rx={q.h ? 4 / zoom : 0} fill={ptSel === i ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />
                   </Fragment>
                 ))}
-                {kind !== 'link' && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
+                {/* a line is resized by its two ends; corner handles would cover them */}
+                {kind !== 'link' && !(kind === 'path' && isLine(shown.paths[byId(selected).i])) && [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cy]) => (
                   <rect key={`${cx}${cy}`} data-corner={`${cx},${cy}`} x={b.x - 4 + cx * (b.w + 8) - hs / 2} y={b.y - 4 + cy * (b.h + 8) - hs / 2} width={hs} height={hs} fill="var(--gr-color-surface-sunken)" stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: cx === cy ? 'nwse-resize' : 'nesw-resize' }} />
                 ))}
               </>
@@ -639,6 +658,7 @@ const ICONS = {
   group: 'M3 3h7v7H3zM14 14h7v7h-7zM10 6.5h4v4M6.5 10v4h4',
   ungroup: 'M3 3h7v7H3zM14 14h7v7h-7z',
   merge: 'M8 8m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M16 16m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0',
+  line: 'M4 20L20 4',
   shape: 'M3 3h9v9H3zM15 15m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0',
 }
 const Icon = ({ name }) => <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[name]} /></svg>
@@ -687,7 +707,7 @@ function ChecklistEditor({ text, size, onCommit, onCancel }) {
   )
 }
 // Tool groups, divided by a pipe: positionable | drawables | textables | mind maps | others.
-const GROUPS = [[['hand', 'Hand'], ['move', 'Select']], [['draw', 'Draw'], ['pen', 'Pen'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
+const GROUPS = [[['hand', 'Hand'], ['move', 'Select']], [['draw', 'Draw'], ['pen', 'Pen'], ['line', 'Line'], ['shape', 'Shape']], [['text', 'Text'], ['sticker', 'Sticker'], ['image', 'Image']], [['link', 'Link']], [['erase', 'Eraser'], ['rub', 'Rubber']]]
 const TOOL_KEYS = { hand: '1', move: '2', link: '5' } // tool -> the key that selects it, also shown on its button
 const WEIGHTS = [1, 2, 3, 5, 8]
 const RADII = [0, 8, 16, 32]
@@ -734,7 +754,7 @@ export function useHistory(value, set, key) {
 export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, dash: d0, setDash, stickerType, setStickerType, rubSize, setRubSize, radius, setRadius, shapeKind, setShapeKind, arrowKind, setArrowKind, color: c0, setColor: set0, grid, setGrid, onClear, sel, history }) {
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
-  const kind = moving ? sel?.kind : { draw: 'stroke', pen: 'path', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
+  const kind = moving ? sel?.kind : { draw: 'stroke', pen: 'path', line: 'path', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
   const can = { color: ['stroke', 'path', 'shape', 'text'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' || (moving && kind === 'shape'), stype: kind === 'sticker' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]

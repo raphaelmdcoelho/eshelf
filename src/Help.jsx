@@ -8,6 +8,7 @@ const TOOLS = [
   ['Select', 'Select, drag and resize items (corner handles). Shift+click items, or drag a box over empty canvas, to select several: they move and delete together. Double-click a text or sticker to edit it. Drag a link end to reattach it. A shape you just drew is selected automatically; press Tab to copy the selected shape, without text, next to it (on a free spot, so repeated Tabs make several branches) with an arrow link pointing to the copy; double-click a shape to type text (Tab inside the text saves it and adds another linked shape to type in) (horizontal and vertical alignment are in the options bar).'],
   ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
   ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with the Select tool to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
+  ['Line', 'Drag to draw a straight line, with color, weight and stroke type. Afterwards the Select tool takes over with the new line selected: drag either end to adjust it.'],
   ['Shape', 'Drag to draw a rectangle, circle or triangle, with color, stroke type and border radius. Afterwards the Select tool takes over with the new shape selected, ready for Tab to copy it.'],
   ['Text', 'Click or drag to place free text, with color and horizontal and vertical alignment.'],
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Select tool it changes the selected sticker.'],
@@ -19,9 +20,9 @@ const TOOLS = [
   ['Rubber', 'Rub over a stroke to erase only the parts under the cursor; pick its size (5, 10, 20 or 40 px).'],
 ]
 const SECONDARY = [
-  ['Stroke color', 'Default (follows the theme), red, orange, green, blue or purple. Draw, Pen, Shape and Text.'],
-  ['Stroke weight', '1, 2, 3, 5 or 8 px. Draw and Pen.'],
-  ['Stroke type', 'Solid, dashed, dotted or pencil. Draw, Pen and Shape.'],
+  ['Stroke color', 'Default (follows the theme), red, orange, green, blue or purple. Draw, Pen, Line, Shape and Text.'],
+  ['Stroke weight', '1, 2, 3, 5 or 8 px. Draw, Pen and Line.'],
+  ['Stroke type', 'Solid, dashed, dotted or pencil. Draw, Pen, Line and Shape.'],
   ['Smoothness', 'How much a freehand stroke is smoothed: angular, smooth, softer, very smooth or ultra smooth. Draw only.'],
   ['Shape', 'Rectangle, triangle or circle. Changes the selected shape with the Select tool.'],
   ['Background color', 'Fills the selected shape (select with the Select tool) with none, default, red, orange, green, blue or purple.'],
@@ -78,7 +79,7 @@ export default function Help() {
       <S title="Types of tools">
         <ul>
           <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Select')}</li>
-          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Pen')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
+          <li><b>{t('Create:')}</b> {t('Draw')}, {t('Pen')}, {t('Line')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
           <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
           <li><b>{t('Canvas options:')}</b> {t('Undo / Redo')}, {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
           <li><b>{t('Item options')}</b> {t('(color, weight, stroke type, smoothness, shape, radius, alignment, arrowheads) appear in the toolbar only when the current tool or selection supports them.')}</li>
