@@ -5,16 +5,16 @@ const S = ({ title, children }) => <Card variant="outlined"><Card.Header><Card.T
 
 const TOOLS = [
   ['Hand', 'Pan the canvas by dragging. The middle mouse button pans temporarily with any tool.'],
-  ['Move', 'Select, drag and resize items (corner handles). Shift+click items, or drag a box over empty canvas, to select several: they move and delete together. Double-click a text or sticker to edit it. Drag a link end to reattach it. A shape you just drew is selected automatically; press Tab to copy the selected shape, without text, next to it (on a free spot, so repeated Tabs make several branches) with an arrow link pointing to the copy; double-click a shape to type text (Tab inside the text saves it and adds another linked shape to type in) (horizontal and vertical alignment are in the options bar).'],
+  ['Select', 'Select, drag and resize items (corner handles). Shift+click items, or drag a box over empty canvas, to select several: they move and delete together. Double-click a text or sticker to edit it. Drag a link end to reattach it. A shape you just drew is selected automatically; press Tab to copy the selected shape, without text, next to it (on a free spot, so repeated Tabs make several branches) with an arrow link pointing to the copy; double-click a shape to type text (Tab inside the text saves it and adds another linked shape to type in) (horizontal and vertical alignment are in the options bar).'],
   ['Draw', 'Freehand strokes, with adjustable color, weight, stroke type (solid, dashed, dotted, pencil) and smoothness.'],
-  ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with Move to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
-  ['Shape', 'Drag to draw a rectangle, circle or triangle, with color, stroke type and border radius. Afterwards the Move tool takes over with the new shape selected, ready for Tab to copy it.'],
+  ['Pen', 'Click to add corner anchors, click-drag to add a smooth anchor and pull its handles; click the first anchor to close the path, Enter or Esc to finish. Select the path with the Select tool to edit it: drag anchors and handles, double-click an anchor to toggle corner/smooth, double-click the path to add an anchor, Delete on an anchor removes it. Color, weight and stroke type as with Draw.'],
+  ['Shape', 'Drag to draw a rectangle, circle or triangle, with color, stroke type and border radius. Afterwards the Select tool takes over with the new shape selected, ready for Tab to copy it.'],
   ['Text', 'Click or drag to place free text, with color and horizontal and vertical alignment.'],
-  ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Move tool it changes the selected sticker.'],
+  ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Select tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
   ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps). Arrowheads point up, down, left or right, after the side of the item they touch. When an item moves, the line switches sides so that it does not cross the items it joins.'],
-  ['Merge', 'Enabled when two or more paths are selected with Move: joins them into one path with several subpaths.'],
-  ['Group', 'Enabled when two or more items (of any kind) are selected with Move: they then select and move together. Ungroup, enabled when the selection holds a group, undoes it.'],
+  ['Merge', 'Enabled when two or more paths are selected with the Select tool: joins them into one path with several subpaths.'],
+  ['Group', 'Enabled when two or more items (of any kind) are selected with the Select tool: they then select and move together. Ungroup, enabled when the selection holds a group, undoes it.'],
   ['Eraser', 'Click an item to remove it whole.'],
   ['Rubber', 'Rub over a stroke to erase only the parts under the cursor; pick its size (5, 10, 20 or 40 px).'],
 ]
@@ -23,12 +23,12 @@ const SECONDARY = [
   ['Stroke weight', '1, 2, 3, 5 or 8 px. Draw and Pen.'],
   ['Stroke type', 'Solid, dashed, dotted or pencil. Draw, Pen and Shape.'],
   ['Smoothness', 'How much a freehand stroke is smoothed: angular, smooth, softer, very smooth or ultra smooth. Draw only.'],
-  ['Shape', 'Rectangle, triangle or circle. Changes the selected shape with Move.'],
-  ['Background color', 'Fills the selected shape (select with Move) with none, default, red, orange, green, blue or purple.'],
-  ['Text color', 'Color of the text inside the selected shape (select with Move): default, red, orange, green, blue or purple.'],
+  ['Shape', 'Rectangle, triangle or circle. Changes the selected shape with the Select tool.'],
+  ['Background color', 'Fills the selected shape (select with the Select tool) with none, default, red, orange, green, blue or purple.'],
+  ['Text color', 'Color of the text inside the selected shape (select with the Select tool): default, red, orange, green, blue or purple.'],
   ['Border radius', '0, 8, 16 or 32 px corners. Rectangles and triangles.'],
-  ['Font and size', 'Pick a font (default, serif, mono, handwriting) and a size (12 to 48) for texts and the text inside shapes (select with Move).'],
-  ['Text alignment', 'Left, center, right or justify, plus top, middle or bottom. Texts and the text inside shapes (select with Move).'],
+  ['Font and size', 'Pick a font (default, serif, mono, handwriting) and a size (12 to 48) for texts and the text inside shapes (select with the Select tool).'],
+  ['Text alignment', 'Left, center, right or justify, plus top, middle or bottom. Texts and the text inside shapes (select with the Select tool).'],
   ['Sticker type', 'Markdown, checklist or text. Sets the type of new stickers, or of the selected one.'],
   ['Arrowheads', 'None, end, start or both. Sets new links, or the selected link.'],
   ['Rubber size', '5, 10, 20 or 40 px. Rubber only.'],
@@ -41,12 +41,14 @@ const OPTIONS = [
 ]
 const KEYS = [
   ['Esc', 'Cancel the element being created, edited or linked.'],
+  ['1', 'Select the Hand tool.'],
+  ['2', 'Select the Select tool.'],
   ['5', 'Select the Link tool.'],
   ['Ctrl+Z / Ctrl+Y', 'Undo / redo (Ctrl+Shift+Z also redoes).'],
-  ['Delete', 'Delete the selected item (Move tool).'],
-  ['Tab', 'Copy the selected shape, without text, linked to the copy by an arrow (Move tool).'],
+  ['Delete', 'Delete the selected item (Select tool).'],
+  ['Tab', 'Copy the selected shape, without text, linked to the copy by an arrow (Select tool).'],
   ['Ctrl+B / Ctrl+I', 'While typing in a text or shape, make the selected words bold / italic (the B and I buttons above the box do the same; press again to undo).'],
-  ['Double-click', 'Edit a text or sticker (Move tool).'],
+  ['Double-click', 'Edit a text or sticker (Select tool).'],
   ['Middle mouse + drag', 'Pan the canvas with any tool.'],
   ['Enter', 'Confirm a rename.'],
 ]
@@ -75,7 +77,7 @@ export default function Help() {
       <S title="Shortcuts"><Rows rows={KEYS} /></S>
       <S title="Types of tools">
         <ul>
-          <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Move')}</li>
+          <li><b>{t('Navigate:')}</b> {t('Hand')}, {t('Select')}</li>
           <li><b>{t('Create:')}</b> {t('Draw')}, {t('Pen')}, {t('Shape')}, {t('Text')}, {t('Sticker')}, {t('Image')}, {t('Link')}</li>
           <li><b>{t('Erase:')}</b> {t('Eraser')}, {t('Rubber')}</li>
           <li><b>{t('Canvas options:')}</b> {t('Undo / Redo')}, {t('Grid')}, {t('Clear')}, {t('Zoom')}</li>
@@ -84,7 +86,7 @@ export default function Help() {
       </S>
       <S title="Tools available"><Rows rows={[...TOOLS, ...OPTIONS]} /></S>
       <S title="Secondary tools">
-        <p style={{ marginTop: 0 }}>{t('Each one opens an options bar from the toolbar, and appears only when the current tool or the selection (Move) supports it. With Move, changes apply to the selected item.')}</p>
+        <p style={{ marginTop: 0 }}>{t('Each one opens an options bar from the toolbar, and appears only when the current tool or the selection (Select) supports it. With the Select tool, changes apply to the selected item.')}</p>
         <Rows rows={SECONDARY} />
       </S>
     </article>
