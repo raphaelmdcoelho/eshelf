@@ -12,7 +12,7 @@ const TOOLS = [
   ['Text', 'Click or drag to place free text, with color and horizontal and vertical alignment.'],
   ['Sticker', 'A card whose content is Markdown, a checklist (each row is a checkbox and its text; Enter adds a row) or plain text. Pick the type in the options bar; with the Move tool it changes the selected sticker.'],
   ['Image', 'Click the canvas, then pick a PNG, JPEG, WebP or GIF (up to 10 MB). It is stored on the server and behaves like a sticker.'],
-  ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps).'],
+  ['Link', 'Connect two items with a curved line; choose arrowheads at no end, either end or both (mind maps). Arrowheads point up, down, left or right, after the side of the item they touch.'],
   ['Merge', 'Enabled when two or more paths are selected with Move: joins them into one path with several subpaths.'],
   ['Group', 'Enabled when two or more items (of any kind) are selected with Move: they then select and move together. Ungroup, enabled when the selection holds a group, undoes it.'],
   ['Eraser', 'Click an item to remove it whole.'],

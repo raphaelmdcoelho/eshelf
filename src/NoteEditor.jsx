@@ -88,6 +88,12 @@ const edge = (b, [tx, ty]) => {
   const k = Math.min(dx ? b.w / 2 / Math.abs(dx) : Infinity, dy ? b.h / 2 / Math.abs(dy) : Infinity, 1)
   return { x: cx + dx * k, y: cy + dy * k }
 }
+// Whether a link meets box b at p on its top or bottom side (so it runs vertically there) rather than its left or right one.
+// On a corner or a box with no area (a pointer, a straight stroke) the side says nothing: the longer way to the other end q decides.
+const upright = (b, p, q) => {
+  const u = Math.abs(p.x - b.x - b.w / 2) * b.h, v = Math.abs(p.y - b.y - b.h / 2) * b.w
+  return u === v ? Math.abs(q.y - p.y) > Math.abs(q.x - p.x) : v > u
+}
 // Normalised bounding box of a shape dragged from one corner to the opposite one.
 const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil' }
 const fx = (d) => (d === 'pencil' ? 'url(#pencil)' : undefined)
@@ -381,13 +387,16 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // Removing an item also removes the links that end on it.
   const without = (list, i) => ({ ...page, [list]: page[list].filter((_, n) => n !== i), links: links.filter((l) => !dangling(links, [page[list][i].id]).has(l.id)) })
   const eraseLink = (i) => tool === 'erase' && onChange({ ...page, links: links.filter((l) => !dangling(links, [links[i].id]).has(l.id)) })
-  const curve = (a, b) => `M${a.x} ${a.y} C${(a.x + b.x) / 2} ${a.y} ${(a.x + b.x) / 2} ${b.y} ${b.x} ${b.y}`
   const linkEnds = (from, to, l = {}) => { // to: an item or a [x, y] pointer position; l: the link's own anchors, if it has set any
     const bb = to.b ?? { x: to[0], y: to[1], w: 0, h: 0 }
     const c = (b) => [b.x + b.w / 2, b.y + b.h / 2], at = (b, [u, v]) => ({ x: b.x + u * b.w, y: b.y + v * b.h })
     return [l.fa ? at(from.b, l.fa) : edge(from.b, c(bb)), !to.b ? { x: to[0], y: to[1] } : l.ta ? at(bb, l.ta) : edge(bb, c(from.b))]
   }
-  const linkPath = (from, to, l) => curve(...linkEnds(from, to, l))
+  const linkPath = (from, to, l) => { // each end leaves square to the side it is on, which is also the way its arrowhead points
+    const [a, b] = linkEnds(from, to, l), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+    const ctl = (box, p, q) => (upright(box, p, q) ? `${p.x} ${my}` : `${mx} ${p.y}`)
+    return `M${a.x} ${a.y} C${ctl(from.b, a, b)} ${ctl(to.b ?? { ...b, w: 0, h: 0 }, b, a)} ${b.x} ${b.y}`
+  }
   const commitText = (value) => {
     const { idx, x, y, w, h, id } = pending
     const text = value.trim()
