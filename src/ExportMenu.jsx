@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom'
 import { Button } from '@grass-ds/react/button'
 import { Page } from './NoteEditor.jsx'
 import { t } from './i18n.js'
-import { styles, toJpeg } from './jpeg.js'
+import { styles, toImage } from './image.js'
 
-// Export button with its PDF / JPEG menu. The sheets are laid out off screen; for PDF the browser's print dialog saves them,
-// one per printed page, and for JPEG each is drawn to a file of its own. Neither needs a library. `sheets`: [{ heading, page }].
+// Export button with its PDF / JPEG / PNG menu. The sheets are laid out off screen; for PDF the browser's print dialog saves them,
+// one per printed page, and for JPEG and PNG each is drawn to a file of its own. Neither needs a library. `sheets`: [{ heading, page }].
 const SIZE = 'calc(34px + 2 * var(--gr-border-width))' // the toolbar bar's height
 const safe = (s) => s.replace(/[\\/:*?"<>|]/g, '-')
 const download = (blob, name) => {
@@ -17,7 +17,7 @@ const download = (blob, name) => {
 
 export default function ExportMenu({ name, sheets, disabled }) {
   const [open, setOpen] = useState(false)
-  const [job, setJob] = useState(null) // { type: 'pdf' | 'jpeg', host: the off-screen container } while exporting
+  const [job, setJob] = useState(null) // { type: 'pdf' | 'jpeg' | 'png', host: the off-screen container } while exporting
   const start = (type) => {
     const host = document.createElement('div')
     host.className = 'print-root'
@@ -55,9 +55,9 @@ export default function ExportMenu({ name, sheets, disabled }) {
         if (!drawn.length) return window.alert(t('Nothing to export.'))
         const css = await styles()
         for (const { svg, heading } of drawn) {
-          const blob = await toJpeg(svg, css)
+          const blob = await toImage(svg, css, type)
           if (cancelled) return
-          download(blob, `${safe(sheets.length > 1 ? `${name} - ${heading.replace('/', 'of')}` : name)}.jpg`)
+          download(blob, `${safe(sheets.length > 1 ? `${name} - ${heading.replace('/', 'of')}` : name)}.${type === 'jpeg' ? 'jpg' : type}`)
         }
       }
       save().catch(() => window.alert(t('Could not export the image.'))).finally(() => !cancelled && done())
@@ -77,7 +77,7 @@ export default function ExportMenu({ name, sheets, disabled }) {
       </Button>
       {open && (
         <div role="menu" style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 4, padding: 4, background: 'var(--gr-color-surface-raised)', border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', zIndex: 10 }}>
-          {[['pdf', 'PDF'], ['jpeg', 'JPEG']].map(([type, label]) => (
+          {[['pdf', 'PDF'], ['jpeg', 'JPEG'], ['png', 'PNG']].map(([type, label]) => (
             <Button key={type} type="button" role="menuitem" variant="secondary" onClick={() => start(type)} style={{ fontSize: '0.8125rem' }}>{label}</Button>
           ))}
         </div>

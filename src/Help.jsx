@@ -71,7 +71,7 @@ export default function Help() {
           <li>{t('The Activity tab shows a bar chart of how many binders, notes and pages you created, and a line chart of how many notes and pages you reviewed (reviews ticked as done), in each of the last 12 months.')}</li>
           <li>{t('Hover a note in a binder and press # to give it tags (separated by commas). The tags show under the note, and the tag buttons above the list filter the notes.')}</li>
           <li>{t('Click a note or sheet name to rename it. Changes are saved automatically.')}</li>
-          <li>{t('The export button (the arrow into a tray), on a note\'s summary (every sheet) or on an unbound page, offers PDF and JPEG. PDF opens the print dialog, with one page per sheet: choose “Save as PDF” there. JPEG downloads one image per sheet, leaving out empty ones.')}</li>
+          <li>{t('The export button (the arrow into a tray), on a note\'s summary (every sheet) or on an unbound page, offers PDF, JPEG and PNG. PDF opens the print dialog, with one page per sheet: choose “Save as PDF” there. JPEG and PNG download one image per sheet, leaving out empty ones.')}</li>
           <li>{t('The ☰ menu shows the name of the signed-in user at the top.')}</li>
           <li>{t('Pick the theme (light or dark) under')} <b>{t('Configuration')}</b> {t('in the ☰ menu.')}</li>
         </ol>

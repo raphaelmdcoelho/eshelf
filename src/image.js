@@ -1,4 +1,4 @@
-// An export sheet (an <svg> with a viewBox) drawn to a JPEG. An svg drawn as an image loads nothing from outside itself,
+// An export sheet (an <svg> with a viewBox) drawn to a JPEG or PNG. An svg drawn as an image loads nothing from outside itself,
 // so the styles, fonts and pictures it needs are copied into it first.
 const dataUrl = async (url) => {
   const res = await fetch(url)
@@ -23,7 +23,7 @@ export async function styles() {
 
 const MAX = 8000 // px: canvases past a browser's size limit come out blank
 
-export async function toJpeg(svg, css) {
+export async function toImage(svg, css, type) { // type: 'jpeg' | 'png'
   const { width: w, height: h } = svg.viewBox.baseVal, k = Math.min(2, MAX / Math.max(w, h)) // twice the size on screen, to stay sharp
   const copy = svg.cloneNode(true)
   copy.setAttribute('width', Math.round(w * k))
@@ -43,8 +43,8 @@ export async function toJpeg(svg, css) {
   await image.decode()
   const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#fff' // JPEG has no transparency
+  ctx.fillStyle = '#fff' // JPEG has no transparency, and dark lines on a transparent PNG vanish in dark viewers
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(image, 0, 0)
-  return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('canvas'))), 'image/jpeg', 0.92))
+  return new Promise((done, fail) => canvas.toBlob((blob) => (blob ? done(blob) : fail(new Error('canvas'))), `image/${type}`, 0.92)) // the quality only applies to JPEG
 }

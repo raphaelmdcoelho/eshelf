@@ -100,7 +100,7 @@ const PT = {
   'Markdown, checklist or text. Sets the type of new stickers, or of the selected one.': 'Markdown, lista de tarefas ou texto. Define o tipo dos novos adesivos, ou do selecionado.',
   'None, end, start or both. Sets new links, or the selected link.': 'Nenhuma, no fim, no início ou ambas. Vale para novas ligações, ou a selecionada.',
   '5, 10, 20 or 40 px. Rubber only.': '5, 10, 20 ou 40 px. Só no Apagador.',
-  'The export button (the arrow into a tray), on a note\'s summary (every sheet) or on an unbound page, offers PDF and JPEG. PDF opens the print dialog, with one page per sheet: choose “Save as PDF” there. JPEG downloads one image per sheet, leaving out empty ones.': 'O botão de exportar (a seta para uma bandeja), no sumário de uma nota (todas as folhas) ou em uma página avulsa, oferece PDF e JPEG. PDF abre a janela de impressão, com uma página por folha: escolha “Salvar como PDF” nela. JPEG baixa uma imagem por folha, deixando as vazias de fora.',
+  'The export button (the arrow into a tray), on a note\'s summary (every sheet) or on an unbound page, offers PDF, JPEG and PNG. PDF opens the print dialog, with one page per sheet: choose “Save as PDF” there. JPEG and PNG download one image per sheet, leaving out empty ones.': 'O botão de exportar (a seta para uma bandeja), no sumário de uma nota (todas as folhas) ou em uma página avulsa, oferece PDF, JPEG e PNG. PDF abre a janela de impressão, com uma página por folha: escolha “Salvar como PDF” nela. JPEG e PNG baixam uma imagem por folha, deixando as vazias de fora.',
 }
 let lang = localStorage.getItem('lang') ?? (navigator.language?.toLowerCase().startsWith('pt') ? 'pt-BR' : 'en')
 export const getLang = () => lang
