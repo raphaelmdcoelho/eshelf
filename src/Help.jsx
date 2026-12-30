@@ -23,7 +23,7 @@ const TOOLS = [
 const SECONDARY = [
   ['Stroke color', 'Default (follows the theme), red, orange, green, blue or purple. Draw, Pen, Line, Shape, Text and Link. With the Select tool it changes the selected item.'],
   ['Stroke weight', '1, 2, 3, 5 or 8 px. Draw, Pen and Line.'],
-  ['Stroke type', 'Solid, dashed, dotted, pencil or animated. Draw, Pen, Line, Shape and Link. Animated dashes move the way the line was drawn (on a link, from the item it starts at to the one it ends at). They stand still in exported files and when the system asks for reduced motion.'],
+  ['Stroke type', 'Solid, dashed, dotted, pencil or animated. Draw, Pen, Line, Shape and Link. Animated dashes move the way the line was drawn (on a link, from the item it starts at to the one it ends at). Links also have Current: a ball that runs along the link in that same direction, like electricity on a wire. In exported files animated dashes stand still and the ball is left out; when the system asks for reduced motion, the same happens on screen.'],
   ['Smoothness', 'How much a freehand stroke is smoothed: angular, smooth, softer, very smooth or ultra smooth. Draw only.'],
   ['Shape', 'Rectangle, triangle or circle. Changes the selected shape with the Select tool.'],
   ['Background color', 'Fills the selected shape (select with the Select tool) with none, default, red, orange, green, blue or purple.'],
