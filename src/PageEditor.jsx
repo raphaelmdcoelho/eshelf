@@ -51,7 +51,7 @@ export default function PageEditor({ initial, onBack }) {
   useEffect(() => persist, [])
 
   const openDialog = () =>
-    fetch('/api/notes', { signal: T() }).then(ok).then((r) => r.json()).then((n) => { setNotes(n); setNoteId(n[0]?.id ?? '') }).catch(() => setStatus(t('Could not load notes.')))
+    fetch('/api/notes', { signal: T() }).then(ok).then((r) => r.json()).then((n) => { setNotes(n); setNoteId(n[0]?.id ?? '') }).catch(() => setStatus(t('Could not load subjects.')))
 
   const addToNote = async (e) => {
     e.preventDefault()
@@ -63,7 +63,7 @@ export default function PageEditor({ initial, onBack }) {
       await fetch(`/api/pages/${initial.id}`, { method: 'DELETE', signal: T() })
       onBack()
     } catch {
-      setStatus(t('Could not add to note.'))
+      setStatus(t('Could not add to subject.'))
     }
   }
 
@@ -86,7 +86,7 @@ export default function PageEditor({ initial, onBack }) {
       <Breadcrumb aria-label="Breadcrumb" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}>
         <Breadcrumb.List>
           <Breadcrumb.Item>
-            <Breadcrumb.Link as="button" type="button" onClick={onBack}>{t('Unbinded')}</Breadcrumb.Link>
+            <Breadcrumb.Link as="button" type="button" onClick={onBack}>{t('Unbound')}</Breadcrumb.Link>
           </Breadcrumb.Item>
           <Breadcrumb.Item>
             <Breadcrumb.Link aria-current="page">{title || t('Page')}</Breadcrumb.Link>
@@ -100,17 +100,17 @@ export default function PageEditor({ initial, onBack }) {
         </div>
         <ExportMenu name={title || t('Page')} sheets={[{ heading: title || t('Page'), page: content }]} />
         {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
-        <Button onClick={openDialog} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{t('Add to note')}</Button>
+        <Button onClick={openDialog} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{t('Add to subject')}</Button>
       </div>
       <Page radius={radius} onSelect={setSel} onTool={setTool} smooth={smooth} weight={weight} dash={dash} stickerType={stickerType} rubSize={rubSize} shapeKind={shapeKind} arrowKind={arrowKind} color={color} tool={tool} grid={grid} zoom={zoom} page={content} onChange={history.change} />
       <ZoomBar zoom={zoom} setZoom={setZoom} />
       {notes && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="add-to-note" onClose={() => setNotes(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={addToNote} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h2 id="add-to-note" style={{ margin: 0 }}>{t('Add to note')}</h2>
-            {notes.length === 0 ? <p>{t('No notes yet. Create one in a binder first.')}</p> : (
+            <h2 id="add-to-note" style={{ margin: 0 }}>{t('Add to subject')}</h2>
+            {notes.length === 0 ? <p>{t('No subjects yet. Create one in a binder first.')}</p> : (
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {t('Note')}
+                {t('Subject')}
                 <select value={noteId} onChange={(e) => setNoteId(e.target.value)} style={{ font: 'inherit', padding: 8, borderRadius: 'var(--gr-radius-surface)' }}>
                   {notes.map((n) => <option key={n.id} value={n.id}>{n.binder} / {n.title}</option>)}
                 </select>

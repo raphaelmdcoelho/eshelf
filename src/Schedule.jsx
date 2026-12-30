@@ -98,7 +98,7 @@ export default function Schedule() {
                 <li key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0' }}>
                   <input type="checkbox" aria-label={t('Done')} checked={!!r.done} onChange={(e) => run(api(`/api/reviews/${r.id}`, 'PATCH', { done: e.target.checked }))} />
                   <span style={{ flex: 1, textDecoration: r.done ? 'line-through' : 'none', color: !r.done && r.date < today() ? 'var(--gr-color-text-danger, crimson)' : 'inherit' }}>
-                    <b>{show(r.date)}</b> — {r.title} <Badge>{t(r.target === 'note' ? 'Note' : 'Page')}</Badge>{' '}
+                    <b>{show(r.date)}</b> — {r.title} <Badge>{t(r.target === 'note' ? 'Subject' : 'Unbound page')}</Badge>{' '}
                     {r.done ? <Badge variant="success">{t('Done')}</Badge> : r.date < today() ? <Badge variant="danger">{t('Overdue')}</Badge> : r.date === today() ? <Badge variant="warning">{t('Today')}</Badge> : null}
                   </span>
                   <Button type="button" variant="secondary" aria-label={t('Remove review')} onClick={() => run(api(`/api/reviews/${r.id}`, 'DELETE'))}>×</Button>
@@ -113,11 +113,11 @@ export default function Schedule() {
       <form onSubmit={schedule} style={{ ...box, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2 style={{ margin: 0 }}>{t('Schedule a review')}</h2>
         <label style={field}>
-          {t('Note or page')}
+          {t('Subject or unbound page')}
           <select value={target} onChange={(e) => setTarget(e.target.value)} required>
             <option value="" disabled>{t('Select…')}</option>
-            <optgroup label={t('Notes')}>{items.note.map((n) => <option key={n.id} value={`note:${n.id}`}>{n.binder} / {n.title}</option>)}</optgroup>
-            <optgroup label={t('Pages')}>{items.page.map((p) => <option key={p.id} value={`page:${p.id}`}>{p.title}</option>)}</optgroup>
+            <optgroup label={t('Subjects')}>{items.note.map((n) => <option key={n.id} value={`note:${n.id}`}>{n.binder} / {n.title}</option>)}</optgroup>
+            <optgroup label={t('Unbound pages')}>{items.page.map((p) => <option key={p.id} value={`page:${p.id}`}>{p.title}</option>)}</optgroup>
           </select>
         </label>
         <div role="group" aria-label={t('Schedule type')} style={{ display: 'flex', gap: 8 }}>

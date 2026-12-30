@@ -85,8 +85,8 @@ export default function App({ user }) {
           <>
             <Tabs value={tab} onValueChange={setTab}>
               <Tabs.List aria-label={t('Home')} style={{ marginBottom: 16 }}>
-                <Tabs.Tab value="binded">{t('Binded')}</Tabs.Tab>
-                <Tabs.Tab value="unbinded">{t('Unbinded')}</Tabs.Tab>
+                <Tabs.Tab value="binded">{t('In binders')}</Tabs.Tab>
+                <Tabs.Tab value="unbinded">{t('Unbound')}</Tabs.Tab>
                 <Tabs.Tab value="schedule">{t('Schedule')}</Tabs.Tab>
                 <Tabs.Tab value="activity">{t('Activity')}</Tabs.Tab>
               </Tabs.List>
@@ -104,7 +104,7 @@ export default function App({ user }) {
                 <Breadcrumb aria-label="Breadcrumb" style={{ marginBottom: 16 }}>
                   <Breadcrumb.List>
                     <Breadcrumb.Item>
-                      <Breadcrumb.Link aria-current="page">{t('Pages')}</Breadcrumb.Link>
+                      <Breadcrumb.Link aria-current="page">{t('Unbound pages')}</Breadcrumb.Link>
                     </Breadcrumb.Item>
                   </Breadcrumb.List>
                 </Breadcrumb>
@@ -127,7 +127,7 @@ export default function App({ user }) {
               </Breadcrumb.List>
             </Breadcrumb>
             <div style={{ marginBottom: 32 }}>
-              <Button onClick={() => setEditing({})}>{t('Add new note')}</Button>
+              <Button onClick={() => setEditing({})}>{t('Add new subject')}</Button>
             </div>
             <NotesList binderId={binder.id} onOpen={setEditing} />
           </>

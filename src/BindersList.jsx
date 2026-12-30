@@ -78,7 +78,7 @@ export default function BindersList({ onOpen }) {
   }
 
   const remove = async (b) => {
-    if (!confirm(`${t('Delete this binder and all its notes? This cannot be undone.')}\n"${b.title}"`)) return
+    if (!confirm(`${t('Delete this binder and all its subjects? This cannot be undone.')}\n"${b.title}"`)) return
     if (await call(`/api/binders/${b.id}`, 'DELETE')) setBinders(binders.filter((x) => x.id !== b.id))
   }
 

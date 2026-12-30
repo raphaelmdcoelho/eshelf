@@ -95,7 +95,7 @@ export default function NotesList({ binderId, onOpen }) {
   }
 
   const removeNote = async (note) => {
-    if (!confirm(`${t('Delete this note? This cannot be undone.')}\n"${note.title}"`)) return
+    if (!confirm(`${t('Delete this subject? This cannot be undone.')}\n"${note.title}"`)) return
     setDeleteFailed(false)
     try {
       const res = await fetch(`/api/notes/${note.id}`, { method: 'DELETE', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
@@ -106,9 +106,9 @@ export default function NotesList({ binderId, onOpen }) {
     }
   }
 
-  if (error) return <p role="alert">{t('Could not load notes.')}</p>
-  if (!notes) return <p>{t('Loading notes…')}</p>
-  if (notes.length === 0) return <p>{t('No notes created yet.')}</p>
+  if (error) return <p role="alert">{t('Could not load subjects.')}</p>
+  if (!notes) return <p>{t('Loading subjects…')}</p>
+  if (notes.length === 0) return <p>{t('No subjects created yet.')}</p>
 
   const allTags = [...new Set(notes.flatMap((n) => n.tags))].sort()
   const shown = filter && allTags.includes(filter) ? notes.filter((n) => n.tags.includes(filter)) : notes
@@ -124,8 +124,8 @@ export default function NotesList({ binderId, onOpen }) {
         ))}
       </div>
     )}
-    {openFailed && <p role="alert">{t('Could not open the note.')}</p>}
-    {deleteFailed && <p role="alert">{t('Could not delete the note.')}</p>}
+    {openFailed && <p role="alert">{t('Could not open the subject.')}</p>}
+    {deleteFailed && <p role="alert">{t('Could not delete the subject.')}</p>}
     <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
       {shown.map((note, i) => (
         <li key={note.id} className="note-item" data-note-id={note.id} style={{ position: 'relative', '--i': i }}>
@@ -150,8 +150,8 @@ export default function NotesList({ binderId, onOpen }) {
             <Button variant="secondary" aria-label={`${t('Edit tags')}: ${note.title}`} title={t('Edit tags')} onClick={() => editTags(note)}>#</Button>
             <Button
               variant="danger"
-              aria-label={`${t('Delete note')}: ${note.title}`}
-              title={t('Delete note')}
+              aria-label={`${t('Delete subject')}: ${note.title}`}
+              title={t('Delete subject')}
               onClick={() => removeNote(note)}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -160,7 +160,7 @@ export default function NotesList({ binderId, onOpen }) {
             </Button>
           </div>
           {openId === note.id && (
-            <div role="group" aria-label={t('Note color')} style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
+            <div role="group" aria-label={t('Subject color')} style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 8 }}>
               {Object.keys(COLORS).map((name) => (
                 <button key={name} type="button" aria-label={t(name)} aria-pressed={note.color === name} onClick={() => pickColor(note.id, name)} style={{ all: 'unset', cursor: 'pointer', borderRadius: 6, padding: 2, outline: note.color === name ? '2px solid currentColor' : 'none' }}>
                   <img src={topicImg(name)} alt="" width="32" style={{ display: 'block' }} />

@@ -44,7 +44,7 @@ export default function PagesList({ onOpen }) {
     fetch('/api/notes', { signal: T() })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.status))))
       .then((notes) => setMv({ page: p, notes, noteId: notes[0]?.id ?? '' }))
-      .catch(() => setError(t('Could not load notes.')))
+      .catch(() => setError(t('Could not load subjects.')))
 
   // Same move as the editor's "Add to note": append as a new item, then delete the page.
   const move = async (e) => {
@@ -60,7 +60,7 @@ export default function PagesList({ onOpen }) {
       setPages(pages.filter((x) => x.id !== page.id))
       setMv(null)
     } catch {
-      setError(t('Could not add to note.'))
+      setError(t('Could not add to subject.'))
     }
   }
 
@@ -98,10 +98,10 @@ export default function PagesList({ onOpen }) {
       {mv && (
         <dialog ref={(d) => d && !d.open && d.showModal()} aria-labelledby="move-title" onClose={() => setMv(null)} style={{ position: 'fixed', inset: 0, margin: 'auto', minWidth: 320, padding: 24, border: '1px solid var(--gr-color-border-default)', borderRadius: 'var(--gr-radius-surface)', background: 'var(--gr-color-background-default, Canvas)', color: 'inherit' }}>
           <form onSubmit={move} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h2 id="move-title" style={{ margin: 0 }}>{t('Add to note')}</h2>
-            {mv.notes.length === 0 ? <p>{t('No notes yet. Create one in a binder first.')}</p> : (
+            <h2 id="move-title" style={{ margin: 0 }}>{t('Add to subject')}</h2>
+            {mv.notes.length === 0 ? <p>{t('No subjects yet. Create one in a binder first.')}</p> : (
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {t('Note')}
+                {t('Subject')}
                 <select value={mv.noteId} onChange={(e) => setMv({ ...mv, noteId: e.target.value })} style={{ font: 'inherit', padding: 8, borderRadius: 'var(--gr-radius-surface)' }}>
                   {mv.notes.map((n) => <option key={n.id} value={n.id}>{n.binder} / {n.title}</option>)}
                 </select>
@@ -115,7 +115,7 @@ export default function PagesList({ onOpen }) {
         </dialog>
       )}
       {error && <p role="alert">{error}</p>}
-      {!pages ? error ? null : <p>{t('Loading pages…')}</p> : pages.length === 0 ? <p>{t('No unbinded pages yet.')}</p> : (
+      {!pages ? error ? null : <p>{t('Loading pages…')}</p> : pages.length === 0 ? <p>{t('No unbound pages yet.')}</p> : (
         <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '48px 16px' }}>
           {pages.map((p, i) => (
             <li key={p.id} className="note-item" style={{ '--i': i }}>
@@ -124,7 +124,7 @@ export default function PagesList({ onOpen }) {
                 <span style={{ fontWeight: 600 }}>{p.title}</span>
               </button>
               <div className="note-actions">
-                <Button variant="secondary" aria-label={`${t('Add to note')}: ${p.title}`} title={t('Add to note')} onClick={() => openMove(p)}>
+                <Button variant="secondary" aria-label={`${t('Add to subject')}: ${p.title}`} title={t('Add to subject')} onClick={() => openMove(p)}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </Button>
                 <Button variant="danger" aria-label={`${t('Delete page')}: ${p.title}`} title={t('Delete page')} onClick={() => remove(p)}>

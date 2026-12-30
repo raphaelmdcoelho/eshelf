@@ -875,7 +875,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   }, [setTool])
   return (
     <Toolbar>
-      <Toolbar.Bar aria-label={tr('Note toolbar')}>
+      <Toolbar.Bar aria-label={tr('Drawing toolbar')}>
         {GROUPS.map((group, g) => (
           <Fragment key={g}>
             {g > 0 && <Separator />}
@@ -1118,8 +1118,8 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const nameField = editingName ? (
     <input
       autoFocus
-      aria-label={tr('Note name')}
-      placeholder={tr('Note name')}
+      aria-label={tr('Subject name')}
+      placeholder={tr('Subject name')}
       value={title}
       maxLength={200}
       onChange={(e) => setTitle(e.target.value)}
@@ -1137,13 +1137,13 @@ export default function NoteEditor({ initial, binderId, onBack }) {
     <Breadcrumb aria-label="Breadcrumb" style={item ? { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' } : { marginBottom: 16 }}>
         <Breadcrumb.List>
           <Breadcrumb.Item>
-            <Breadcrumb.Link as="button" type="button" onClick={onBack}>{tr('Notes')}</Breadcrumb.Link>
+            <Breadcrumb.Link as="button" type="button" onClick={onBack}>{tr('Subjects')}</Breadcrumb.Link>
           </Breadcrumb.Item>
           <Breadcrumb.Item>
             {item ? (
-              <Breadcrumb.Link as="button" type="button" onClick={() => setView(null)}>{title || tr('New note')}</Breadcrumb.Link>
+              <Breadcrumb.Link as="button" type="button" onClick={() => setView(null)}>{title || tr('New subject')}</Breadcrumb.Link>
             ) : (
-              <Breadcrumb.Link aria-current="page">{title || tr('New note')}</Breadcrumb.Link>
+              <Breadcrumb.Link aria-current="page">{title || tr('New subject')}</Breadcrumb.Link>
             )}
           </Breadcrumb.Item>
           {item && (
@@ -1184,10 +1184,10 @@ export default function NoteEditor({ initial, binderId, onBack }) {
           <div style={{ flex: 1, minWidth: 0 }}>
             <Toolbar>
               {/* no tools here, so the bar is only given the height it has on the editor pages */}
-              <Toolbar.Bar aria-label={tr('Note toolbar')} style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
+              <Toolbar.Bar aria-label={tr('Drawing toolbar')} style={{ boxSizing: 'border-box', minHeight: 'calc(34px + 2 * var(--gr-border-width))' }} />
             </Toolbar>
           </div>
-          <ExportMenu name={title || tr('New note')} disabled={!items.length} sheets={items.flatMap((it) => it.pages.map((page, p) => ({ heading: `${it.title} — ${tr('Page')} ${p + 1} / ${it.pages.length}`, page })))} />
+          <ExportMenu name={title || tr('New subject')} disabled={!items.length} sheets={items.flatMap((it) => it.pages.map((page, p) => ({ heading: `${it.title} — ${tr('Page')} ${p + 1} / ${it.pages.length}`, page })))} />
           {/* height = the toolbar bar's: 18px icon + 2x4px button padding + 2x4px bar padding + borders */}
           <Button onClick={() => setAdding(true)} style={{ boxSizing: 'border-box', height: 'calc(34px + 2 * var(--gr-border-width))', paddingBlock: 0, paddingInline: 12, fontSize: '0.8125rem' }}>{tr('Add item')}</Button>
         </div>
@@ -1209,8 +1209,8 @@ export default function NoteEditor({ initial, binderId, onBack }) {
       )}
 
       {!item ? (
-        <section aria-label={tr('Summary')}>
-          <h2 style={{ margin: '12px 0 0' }}>{tr('Summary')}</h2>
+        <section aria-label={tr('Contents')}>
+          <h2 style={{ margin: '12px 0 0' }}>{tr('Contents')}</h2>
           {nameField}
           <ul style={{ listStyle: 'none', padding: 0 }}>
             {items.map((it, i) => (

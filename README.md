@@ -7,7 +7,7 @@ Requires Node.js.
 ```bash
 npm install       # install dependencies
 npm run dev       # start dev server (http://localhost:5173)
-npm run server    # start the notes API on http://localhost:3001 (SQLite file in data/)
+npm run server    # start the API on http://localhost:3001 (SQLite file in data/)
 npm run build     # production build into dist/
 npm run preview   # serve the production build locally
 npm run lint      # lint with oxlint
