@@ -4,6 +4,7 @@ import { t, getLang } from './i18n.js'
 // Newest first. Add user-facing changes here, with their pt-BR strings in i18n.js.
 const RELEASES = [
   ['2026-12-30', [
+    'The manual has a step-by-step guide, with screenshots, on how to organize your notes.',
     'Clearer names: notes are now subjects, their summary is now the contents, and everything inside is a page.',
     'A Release notes page in the ☰ menu lists what changed in EShelf.',
   ]],
