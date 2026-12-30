@@ -1,6 +1,8 @@
 /* Colors, fonts and type come from @grass-ds; this file only holds page layout. */
+/* The container lets full-width bars use 100cqw: unlike 100vw, it leaves out the vertical scrollbar. */
 body {
   margin: 0;
+  container-type: inline-size;
 }
 
 #root {

@@ -1,5 +1,6 @@
 // Strings are keyed by their English text; a missing pt-BR entry falls back to English.
 const PT = {
+  'Fixed the horizontal scrollbar that showed up on long pages, such as Help.': 'Corrigida a barra de rolagem horizontal que aparecia em páginas longas, como a Ajuda.',
   'The manual has a step-by-step guide, with screenshots, on how to organize your notes.': 'O manual ganhou um passo a passo, com imagens das telas, sobre como organizar suas anotações.',
   'Organizing your notes': 'Como organizar suas anotações',
   'Organize your notes from the largest group to the smallest: binder, then subject, then pages listed in the contents.': 'Organize suas anotações do grupo maior para o menor: fichário, depois matéria, depois as páginas listadas no sumário.',

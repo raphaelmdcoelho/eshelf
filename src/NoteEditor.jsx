@@ -1159,7 +1159,7 @@ export default function NoteEditor({ initial, binderId, onBack }) {
     <div className={item ? 'over' : undefined} style={{ paddingBottom: 72 }}>
       {!item && crumbs}
       {item && (
-        <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100vw', marginInline: 'calc(50% - 50vw)', paddingInline: 16, boxSizing: 'border-box' }}>
+        <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100cqw', marginInline: 'calc(50% - 50cqw)', paddingInline: 16, boxSizing: 'border-box' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 0, flex: '0 0 360px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
           {tr('Item Name')}
           {/* Uncontrolled so a blank value can be rejected on blur; key resets it to the saved title. */}

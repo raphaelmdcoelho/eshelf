@@ -55,7 +55,7 @@ const KEYS = [
   ['Enter', 'Confirm a rename.'],
 ]
 
-const Rows = ({ rows }) => <dl style={{ margin: 0 }}>{rows.map(([k, v], i) => <div key={k} style={{ display: 'flex', gap: 16, padding: '8px 0', borderTop: i ? '1px solid var(--gr-color-border-default)' : 0 }}><dt style={{ flex: '0 0 180px', fontWeight: 600 }}>{t(k)}</dt><dd style={{ margin: 0, flex: 1 }}>{t(v)}</dd></div>)}</dl>
+const Rows = ({ rows }) => <dl style={{ margin: 0 }}>{rows.map(([k, v], i) => <div key={k} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', padding: '8px 0', borderTop: i ? '1px solid var(--gr-color-border-default)' : 0 }}><dt style={{ flex: '0 0 180px', fontWeight: 600 }}>{t(k)}</dt><dd style={{ margin: 0, flex: '1 1 160px' }}>{t(v)}</dd></div>)}</dl>
 
 export default function Help() {
   return (
