@@ -10,6 +10,7 @@ import NoteEditor from './NoteEditor.jsx'
 import Activity from './Activity.jsx'
 import Schedule from './Schedule.jsx'
 import Help from './Help.jsx'
+import ReleaseNotes from './ReleaseNotes.jsx'
 import { t, getLang, setLang } from './i18n.js'
 
 const getInitialTheme = () =>
@@ -20,7 +21,7 @@ export default function App({ user }) {
   const [theme, setTheme] = useState(getInitialTheme)
   const [lang, setLangState] = useState(getLang) // changing it re-renders the whole tree, which reads t() on render
   const [menuOpen, setMenuOpen] = useState(false)
-  const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'help'
+  const [view, setView] = useState('notes') // 'notes' | 'configuration' | 'help' | 'releases'
   const [binder, setBinder] = useState(null) // null = binders page, else the opened binder
   const [tab, setTab] = useState('binded') // home tabs: 'binded' | 'unbinded' | 'schedule' | 'activity'
   const [pageEditing, setPageEditing] = useState(null) // an unbound page being edited
@@ -61,6 +62,7 @@ export default function App({ user }) {
               <div style={{ padding: '4px 8px', opacity: 0.7 }} title={user.email}>{user.name || user.email}</div>
               <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('configuration') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Configuration')}</a>
               <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('help') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Help')}</a>
+              <a href="#" role="menuitem" onClick={(e) => { e.preventDefault(); setMenuOpen(false); setEditing(null); setView('releases') }} style={{ padding: '4px 8px', color: 'inherit', textDecoration: 'none' }}>{t('Release notes')}</a>
               <a href="#" role="menuitem" onClick={async (e) => { e.preventDefault(); const res = await fetch('/api/auth/logout', { method: 'POST' }); window.location.href = (await res.json()).redirect }} style={{ padding: '4px 8px', color: 'inherit' }} title={user.email}>{t('Sign out')}</a>
             </div>
           )}
@@ -69,6 +71,8 @@ export default function App({ user }) {
       <main style={{ padding: '8px 16px 64px' }}>
         {view === 'help' ? (
           <Help />
+        ) : view === 'releases' ? (
+          <ReleaseNotes />
         ) : view === 'configuration' ? (
           <Button variant="secondary" onClick={() => setTheme(next)}>
             {t(next === 'dark' ? 'Dark' : 'Light')}
