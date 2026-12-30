@@ -1,5 +1,6 @@
 import { Card } from '@grass-ds/react/card'
 import { t } from './i18n.js'
+import Guide from './Guide.jsx'
 
 const S = ({ title, children }) => <Card variant="outlined"><Card.Header><Card.Title>{t(title)}</Card.Title></Card.Header><Card.Body>{children}</Card.Body></Card>
 
@@ -61,9 +62,10 @@ export default function Help() {
     <article style={{ maxWidth: 760, margin: '0 auto', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <h1 style={{ margin: 0 }}>{t('EShelf manual')}</h1>
       <S title="Purpose"><p>{t('EShelf is your digital bookshelf: binders hold subjects, each subject has its pages organized in its contents, and pages are canvases for drawing, text and mind maps. Unbound pages belong to no binder; you can keep them or add them to a subject later.')}</p></S>
+      <S title="Organizing your notes"><Guide /></S>
       <S title="How to use">
         <ol>
-          <li>{t('On')} <b>{t('In binders')}</b>, {t('create a binder and open it.')}</li>
+          <li>{t('On the tab')} <b>{t('In binders')}</b>, {t('create a binder and open it.')}</li>
           <li>{t('Click')} <b>{t('Add new subject')}</b>, {t('then add pages and draw on the canvas with the toolbar.')}</li>
           <li>{t('Use')} <b>{t('Unbound')}</b> {t('for pages that belong to no binder.')}</li>
           <li>{t('In the Unbound list, the arrow button on a page moves it into a subject of any binder (as a new item); the page leaves the list.')}</li>
