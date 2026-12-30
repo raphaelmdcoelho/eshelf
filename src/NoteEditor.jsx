@@ -89,9 +89,11 @@ const bounds = (it, kind) => {
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
 }
 // Normalised bounding box of a shape dragged from one corner to the opposite one.
-const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil' }
+const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil', animated: 'Animated' }
 const fx = (d) => (d === 'pencil' ? 'url(#pencil)' : undefined)
-const dashArray = (d, w) => (d === 'dashed' ? `${3 * w} ${2 * w}` : d === 'dotted' ? `0 ${2 * w}` : undefined) // dots are zero-length dashes with round caps
+const dashArray = (d, w) => (d === 'dashed' || d === 'animated' ? `${3 * w} ${2 * w}` : d === 'dotted' ? `0 ${2 * w}` : undefined) // dots are zero-length dashes with round caps
+// Animated: dashes that march the way the line was drawn (see .flow in index.css). The speed is the same at every weight.
+const flow = (d, w) => (d === 'animated' ? { className: 'flow', style: { '--period': 5 * w, animationDuration: `${w / 5}s` } } : {})
 const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color, r, dash) => ({ kind, color, r, dash, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
 // Closed polygon path with every corner rounded by r (capped at half the shortest edge).
 const rounded = (v, r = 0) => {
@@ -101,7 +103,7 @@ const rounded = (v, r = 0) => {
   return v.map((a, i) => { const p = toward(a, v[(i + v.length - 1) % v.length]), q = toward(a, v[(i + 1) % v.length]); return `${i ? 'L' : 'M'}${p} Q${a} ${q}` }).join('') + 'Z'
 }
 const ShapeMark = ({ s, hit }) => {
-  const p = { fill: hit ? 'transparent' : s.fill ?? 'none', fillOpacity: hit ? undefined : 0.3, stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round', strokeDasharray: dashArray(s.dash, 3), filter: hit ? undefined : fx(s.dash) }
+  const p = { fill: hit ? 'transparent' : s.fill ?? 'none', fillOpacity: hit ? undefined : 0.3, stroke: hit ? 'transparent' : s.color ?? 'currentColor', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round', strokeDasharray: dashArray(s.dash, 3), filter: hit ? undefined : fx(s.dash), ...(!hit && flow(s.dash, 3)) }
   if (s.kind === 'circle') return <ellipse cx={s.x + s.w / 2} cy={s.y + s.h / 2} rx={s.w / 2} ry={s.h / 2} {...p} />
   if (s.kind === 'triangle') return <path d={rounded([[s.x + s.w / 2, s.y], [s.x + s.w, s.y + s.h], [s.x, s.y + s.h]], s.r)} {...p} />
   return <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={Math.min(s.r ?? 0, s.w / 2, s.h / 2)} {...p} />
@@ -356,7 +358,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
       if (to && to === from) { // a plain click on a link sets its arrowhead
         if (links.some((l) => l.id === to)) onChange({ ...page, links: links.map((l) => l.id === to ? { ...l, arrow: arrowKind } : l) })
       } else if (from && to ? !joined(from, to) : Math.hypot(tp[0] - start[0], tp[1] - start[1]) >= 8) { // an end on empty canvas is free; ignore a plain click there
-        onChange({ ...page, links: [...links, { id: uid(), ...(from ? { from } : { fp }), ...(to ? { to } : { tp }), arrow: arrowKind, color }] })
+        onChange({ ...page, links: [...links, { id: uid(), ...(from ? { from } : { fp }), ...(to ? { to } : { tp }), arrow: arrowKind, color, dash }] })
       }
       setLinking(null)
     }
@@ -546,14 +548,14 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
           ))}
           {[...shown.strokes, ...(live ? [{ pts: live, color, w: weight, dash }] : [])].map((s, i) => (
             <g key={i} data-move={`stroke:${i}`} onClick={() => erase('strokes', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth={s.w ?? 3} strokeDasharray={dashArray(s.dash, s.w ?? 3)} filter={fx(s.dash)} strokeLinecap="round" strokeLinejoin="round" />
+              <polyline points={pts(s.pts ?? s)} fill="none" stroke={s.color ?? 'currentColor'} strokeWidth={s.w ?? 3} strokeDasharray={dashArray(s.dash, s.w ?? 3)} filter={fx(s.dash)} {...flow(s.dash, s.w ?? 3)} strokeLinecap="round" strokeLinejoin="round" />
               {/* wider invisible copy so thin strokes are easy to hit */}
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <polyline points={pts(s.pts ?? s)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
           {[...shown.paths, ...(draft ? [{ ...draft, color, w: weight, dash }] : []), ...(liveLine ? [{ ...segment(liveLine), color, w: weight, dash }] : [])].map((pa, i) => (
             <g key={`p${i}`} data-move={`path:${i}`} onClick={() => erase('paths', i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-              <path d={pathD(pa)} fill="none" stroke={pa.color ?? 'currentColor'} strokeWidth={pa.w ?? 3} strokeDasharray={dashArray(pa.dash, pa.w ?? 3)} filter={fx(pa.dash)} strokeLinecap="round" strokeLinejoin="round" />
+              <path d={pathD(pa)} fill="none" stroke={pa.color ?? 'currentColor'} strokeWidth={pa.w ?? 3} strokeDasharray={dashArray(pa.dash, pa.w ?? 3)} filter={fx(pa.dash)} {...flow(pa.dash, pa.w ?? 3)} strokeLinecap="round" strokeLinejoin="round" />
               {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={pathD(pa)} fill="none" stroke="transparent" strokeWidth="16" strokeLinecap="round" strokeLinejoin="round" />}
             </g>
           ))}
@@ -566,7 +568,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             const { d, heads } = drawLink(r, l.arrow)
             return (
               <g key={`l${i}`} data-move={`link:${i}`} color={l.color} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
-                <path d={d} fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={dashArray(l.dash, 2)} filter={fx(l.dash)} {...flow(l.dash, 2)} />
                 {heads.map((h, n) => <path key={n} d={h} fill="currentColor" />)}
                 {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={d} fill="none" stroke="transparent" strokeWidth="16" />}
               </g>
@@ -842,7 +844,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   // With the move tool the controls act on the selected element: only those it has are enabled, and they show its values.
   const moving = tool === 'move'
   const kind = moving ? sel?.kind : { draw: 'stroke', pen: 'path', line: 'path', shape: 'shape', text: 'text', link: 'link', sticker: 'sticker' }[tool]
-  const can = { color: ['stroke', 'path', 'shape', 'text', 'link'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' || (moving && kind === 'shape'), stype: kind === 'sticker' }
+  const can = { color: ['stroke', 'path', 'shape', 'text', 'link'].includes(kind), weight: kind === 'stroke' || kind === 'path', dash: ['stroke', 'path', 'shape', 'link'].includes(kind), shape: kind === 'shape', arrow: kind === 'link', align: kind === 'text' || (moving && kind === 'shape'), stype: kind === 'sticker' }
   can.radius = false // set below, once the shape kind is known
   const vis = (k) => can[k]
   const it = moving && sel?.it
@@ -928,7 +930,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
         <Toolbar.Bar panel="dash" aria-label={tr('Stroke type options')}>
           {Object.entries(DASHES).map(([key, label]) => (
             <Toolbar.Button key={key} aria-label={tr(label)} title={tr(label)} aria-pressed={dash === key} style={dash === key ? PRESSED : undefined} onClick={() => setD(key)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={dashArray(key, 3)} opacity={key === 'pencil' ? 0.6 : 1} /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={dashArray(key, 3)} {...flow(key, 3)} opacity={key === 'pencil' ? 0.6 : 1} /></svg>
             </Toolbar.Button>
           ))}
         </Toolbar.Bar>
