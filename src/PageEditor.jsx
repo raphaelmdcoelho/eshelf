@@ -69,7 +69,7 @@ export default function PageEditor({ initial, onBack }) {
 
   return (
     <div className="over" style={{ paddingBottom: 72 }}>
-            <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100vw', marginInline: 'calc(50% - 50vw)', paddingInline: 16, boxSizing: 'border-box' }}>
+            <div style={{ display: 'flex', position: 'relative', gap: 24, alignItems: 'center', marginBottom: 16, width: '100cqw', marginInline: 'calc(50% - 50cqw)', paddingInline: 16, boxSizing: 'border-box' }}>
       <label style={{ display: 'flex', flexDirection: 'column', flex: '0 0 220px', textAlign: 'left', lineHeight: 1, fontSize: '0.75em' }}>
         {t('Page Name')}
         <input
