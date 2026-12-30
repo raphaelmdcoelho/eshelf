@@ -3,6 +3,7 @@
 body {
   margin: 0;
   container-type: inline-size;
+  isolation: isolate; /* keeps the canvas (z-index -1) above the body background, which the container stops from moving to the page */
 }
 
 #root {
