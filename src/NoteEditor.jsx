@@ -89,11 +89,27 @@ const bounds = (it, kind) => {
   return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
 }
 // Normalised bounding box of a shape dragged from one corner to the opposite one.
-const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil', animated: 'Animated' }
+const DASHES = { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted', pencil: 'Pencil', animated: 'Animated', current: 'Current' } // current is for links only
 const fx = (d) => (d === 'pencil' ? 'url(#pencil)' : undefined)
 const dashArray = (d, w) => (d === 'dashed' || d === 'animated' ? `${3 * w} ${2 * w}` : d === 'dotted' ? `0 ${2 * w}` : undefined) // dots are zero-length dashes with round caps
 // Animated: dashes that march the way the line was drawn (see .flow in index.css). The speed is the same at every weight.
 const flow = (d, w) => (d === 'animated' ? { className: 'flow', style: { '--period': 5 * w, animationDuration: `${w / 5}s` } } : {})
+// Current: a ball running along a link from its start to its end, at the same speed on every length.
+function Current({ d }) {
+  const path = useRef(null)
+  const [length, setLength] = useState(0)
+  useLayoutEffect(() => setLength(path.current.getTotalLength()), [d])
+  return (
+    <>
+      <path ref={path} d={d} fill="none" />
+      {length > 0 && (
+        <circle className="current" r="5" fill="currentColor">
+          <animateMotion path={d} dur={`${length / 120}s`} repeatCount="indefinite" />
+        </circle>
+      )}
+    </>
+  )
+}
 const box = ({ from: [x1, y1], to: [x2, y2] }, kind, color, r, dash) => ({ kind, color, r, dash, x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) })
 // Closed polygon path with every corner rounded by r (capped at half the shortest edge).
 const rounded = (v, r = 0) => {
@@ -156,8 +172,9 @@ const shape = (stroke, { passes }) => {
 }
 
 // One canvas page filling the viewport between nav and footer (nav 105px, footer 49px); 1 SVG unit = 1px.
-export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight, dash, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange, print }) {
+export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight, dash: picked, rubSize, radius, shapeKind, arrowKind, color, tool, grid, zoom = 1, onChange, print }) {
   const page = useMemo(() => norm(raw), [raw])
+  const dash = picked === 'current' && tool !== 'link' ? 'solid' : picked
   // print: a still copy for PDF export, framed on what is drawn instead of filling the viewport
   const world = useRef(null)
   const [frame, setFrame] = useState(null)
@@ -569,6 +586,7 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
             return (
               <g key={`l${i}`} data-move={`link:${i}`} color={l.color} onClick={() => eraseLink(i)} style={tool === 'erase' ? { cursor: 'pointer' } : undefined}>
                 <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={dashArray(l.dash, 2)} filter={fx(l.dash)} {...flow(l.dash, 2)} />
+                {l.dash === 'current' && !print && <Current d={d} />}
                 {heads.map((h, n) => <path key={n} d={h} fill="currentColor" />)}
                 {(tool === 'erase' || tool === 'move' || tool === 'link') && <path d={d} fill="none" stroke="transparent" strokeWidth="16" />}
               </g>
@@ -853,7 +871,7 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
   const w0 = weight
   weight = it ? it.w ?? 3 : w0
   const setW = (v) => (it ? sel.edit({ w: v }) : setWeight(v))
-  const dash = it ? it.dash ?? 'solid' : d0
+  const dash = it ? it.dash ?? 'solid' : d0 === 'current' && kind !== 'link' ? 'solid' : d0
   const setD = (v) => (it ? sel.edit({ dash: v }) : setDash(v))
   const sk = it ? it.kind : shapeKind
   const setSk = (v) => (it ? sel.edit({ kind: v }) : setShapeKind(v))
@@ -928,9 +946,9 @@ export function Tools({ tool, setTool, smooth, setSmooth, weight, setWeight, das
       )}
       {can.dash && (
         <Toolbar.Bar panel="dash" aria-label={tr('Stroke type options')}>
-          {Object.entries(DASHES).map(([key, label]) => (
+          {Object.entries(DASHES).filter(([key]) => key !== 'current' || kind === 'link').map(([key, label]) => (
             <Toolbar.Button key={key} aria-label={tr(label)} title={tr(label)} aria-pressed={dash === key} style={dash === key ? PRESSED : undefined} onClick={() => setD(key)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={dashArray(key, 3)} {...flow(key, 3)} opacity={key === 'pencil' ? 0.6 : 1} /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeDasharray={dashArray(key, 3)} {...flow(key, 3)} opacity={key === 'pencil' ? 0.6 : 1} />{key === 'current' && <circle cx="12" cy="12" r="5" fill="currentColor" />}</svg>
             </Toolbar.Button>
           ))}
         </Toolbar.Bar>
