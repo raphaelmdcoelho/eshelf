@@ -4,6 +4,7 @@ import { t, getLang } from './i18n.js'
 // Newest first. Add user-facing changes here, with their pt-BR strings in i18n.js.
 const RELEASES = [
   ['2026-12-30', [
+    'New Animated stroke type: dashes that move along lines, shapes, drawings and links.',
     'Fixed the horizontal scrollbar that showed up on long pages, such as Help.',
     'The manual has a step-by-step guide, with screenshots, on how to organize your notes.',
     'Clearer names: notes are now subjects, their summary is now the contents, and everything inside is a page.',

@@ -200,3 +200,20 @@ body:has(.over),
     break-before: page;
   }
 }
+
+/* Animated stroke type: the dashes march along the line. --period is one dash plus one gap. */
+.flow {
+  animation: flow linear infinite;
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: calc(-1px * var(--period));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow {
+    animation: none;
+  }
+}
