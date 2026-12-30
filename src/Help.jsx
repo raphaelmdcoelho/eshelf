@@ -73,6 +73,7 @@ export default function Help() {
           <li>{t('Click a note or sheet name to rename it. Changes are saved automatically.')}</li>
           <li>{t('The export button (the arrow into a tray), on a note\'s summary (every sheet) or on an unbound page, offers PDF, JPEG and PNG. PDF opens the print dialog, with one page per sheet: choose “Save as PDF” there. JPEG and PNG download one image per sheet, leaving out empty ones.')}</li>
           <li>{t('The ☰ menu shows the name of the signed-in user at the top.')}</li>
+          <li>{t('Release notes, in the ☰ menu, lists what changed in EShelf, newest first.')}</li>
           <li>{t('Pick the theme (light or dark) under')} <b>{t('Configuration')}</b> {t('in the ☰ menu.')}</li>
         </ol>
       </S>
