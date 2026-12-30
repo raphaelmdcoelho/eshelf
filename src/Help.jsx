@@ -37,7 +37,7 @@ const SECONDARY = [
 const OPTIONS = [
   ['Undo / Redo', 'Step back or forward through the edits made to the current page.'],
   ['Grid', 'Show or hide a background grid.'],
-  ['Clear', 'Empty the sheet.'],
+  ['Clear', 'Empty the page.'],
   ['Zoom − / +', 'Zoom the canvas out and in.'],
 ]
 const KEYS = [
@@ -60,18 +60,18 @@ export default function Help() {
   return (
     <article style={{ maxWidth: 760, margin: '0 auto', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <h1 style={{ margin: 0 }}>{t('EShelf manual')}</h1>
-      <S title="Purpose"><p>{t('EShelf is your digital bookshelf: binders hold notes, notes hold sheets, and sheets are canvases for drawing, text and mind maps. Standalone pages are unbound canvases you can keep or add to a note later.')}</p></S>
+      <S title="Purpose"><p>{t('EShelf is your digital bookshelf: binders hold subjects, each subject has its pages organized in its contents, and pages are canvases for drawing, text and mind maps. Unbound pages belong to no binder; you can keep them or add them to a subject later.')}</p></S>
       <S title="How to use">
         <ol>
-          <li>{t('On')} <b>{t('Binded')}</b>, {t('create a binder and open it.')}</li>
-          <li>{t('Click')} <b>{t('Add new note')}</b>, {t('then add sheets and draw on the canvas with the toolbar.')}</li>
-          <li>{t('Use')} <b>{t('Unbinded')}</b> {t('for standalone pages that belong to no binder.')}</li>
-          <li>{t('In the Unbinded list, the arrow button on a page moves it into a note of any binder (as a new item); the page leaves the list.')}</li>
-          <li>{t('The Schedule tab shows a month calendar of your reviews; press Schedule a review, pick a note or page and give the dates to review it (for example 15/12, 20/12 and 31/12), or apply a recurring schedule (every N days, M times) from a start date. Tick a review when done; each one carries badges for its type (note or page) and its status (Done, Today or Overdue; overdue dates also show in red).')}</li>
-          <li>{t('The Activity tab shows a bar chart of how many binders, notes and pages you created, and a line chart of how many notes and pages you reviewed (reviews ticked as done), in each of the last 12 months.')}</li>
-          <li>{t('Hover a note in a binder and press # to give it tags (separated by commas). The tags show under the note, and the tag buttons above the list filter the notes.')}</li>
-          <li>{t('Click a note or sheet name to rename it. Changes are saved automatically.')}</li>
-          <li>{t('The export button (the arrow into a tray), on a note\'s summary (every sheet) or on an unbound page, offers PDF, JPEG and PNG. PDF opens the print dialog, with one page per sheet: choose “Save as PDF” there. JPEG and PNG download one image per sheet, leaving out empty ones.')}</li>
+          <li>{t('On')} <b>{t('In binders')}</b>, {t('create a binder and open it.')}</li>
+          <li>{t('Click')} <b>{t('Add new subject')}</b>, {t('then add pages and draw on the canvas with the toolbar.')}</li>
+          <li>{t('Use')} <b>{t('Unbound')}</b> {t('for pages that belong to no binder.')}</li>
+          <li>{t('In the Unbound list, the arrow button on a page moves it into a subject of any binder (as a new item); the page leaves the list.')}</li>
+          <li>{t('The Schedule tab shows a month calendar of your reviews; press Schedule a review, pick a subject or unbound page and give the dates to review it (for example 15/12, 20/12 and 31/12), or apply a recurring schedule (every N days, M times) from a start date. Tick a review when done; each one carries badges for its type (subject or unbound page) and its status (Done, Today or Overdue; overdue dates also show in red).')}</li>
+          <li>{t('The Activity tab shows a bar chart of how many binders, subjects and unbound pages you created, and a line chart of how many subjects and unbound pages you reviewed (reviews ticked as done), in each of the last 12 months.')}</li>
+          <li>{t('Hover a subject in a binder and press # to give it tags (separated by commas). The tags show under the subject, and the tag buttons above the list filter the subjects.')}</li>
+          <li>{t('Click a subject or item name to rename it. Changes are saved automatically.')}</li>
+          <li>{t('The export button (the arrow into a tray), on a subject\'s contents (every page) or on an unbound page, offers PDF, JPEG and PNG. PDF opens the print dialog, with one sheet of paper per page: choose “Save as PDF” there. JPEG and PNG download one image per page, leaving out empty ones.')}</li>
           <li>{t('The ☰ menu shows the name of the signed-in user at the top.')}</li>
           <li>{t('Release notes, in the ☰ menu, lists what changed in EShelf, newest first.')}</li>
           <li>{t('Pick the theme (light or dark) under')} <b>{t('Configuration')}</b> {t('in the ☰ menu.')}</li>

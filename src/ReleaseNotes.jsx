@@ -4,10 +4,11 @@ import { t, getLang } from './i18n.js'
 // Newest first. Add user-facing changes here, with their pt-BR strings in i18n.js.
 const RELEASES = [
   ['2026-12-30', [
+    'Clearer names: notes are now subjects, their summary is now the contents, and everything inside is a page.',
     'A Release notes page in the ☰ menu lists what changed in EShelf.',
   ]],
   ['2026-12-29', [
-    'Export notes and pages as PDF, JPEG or PNG.',
+    'Export subjects and unbound pages as PDF, JPEG or PNG.',
     'New Line tool, with color, weight and stroke type.',
     'Links can have a color and can stand alone, detached from items.',
     'Press Tab on a text to add a new linked text.',
@@ -17,8 +18,8 @@ const RELEASES = [
     'Fixed link arrow alignment and direction, and texts losing their color when edited.',
   ]],
   ['2026-12-19', [
-    'Tag your notes and filter a binder by tag.',
-    'Move an unbound page into a note from the Unbinded list.',
+    'Tag your subjects and filter a binder by tag.',
+    'Move an unbound page into a subject from the Unbound list.',
     'Shorter navigation bar with a new logo.',
   ]],
   ['2026-12-18', [
@@ -44,11 +45,11 @@ const RELEASES = [
     'Interface in English or Portuguese, and a manual in the menu.',
   ]],
   ['2026-12-12', [
-    'Binders to organize notes, and standalone pages.',
+    'Binders to organize subjects, and unbound pages.',
     'A canvas with mind map tools, and automatic saving.',
   ]],
   ['2026-12-10', [
-    'First version: notes with colors, drawing sheets and light or dark theme.',
+    'First version: subjects with colors, drawing pages and light or dark theme.',
   ]],
 ]
 

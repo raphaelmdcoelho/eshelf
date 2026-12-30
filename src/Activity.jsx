@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Card } from '@grass-ds/react/card'
 import { t, getLang } from './i18n.js'
 
-const SERIES = [['binders', 'Binders', 'var(--gr-color-primary, #2563eb)'], ['notes', 'Notes', '#d97706'], ['pages', 'Pages', '#059669']]
-const REVIEWED = [['notesReviewed', 'Notes reviewed', '#7c3aed'], ['pagesReviewed', 'Pages reviewed', '#db2777']]
+const SERIES = [['binders', 'Binders', 'var(--gr-color-primary, #2563eb)'], ['notes', 'Subjects', '#d97706'], ['pages', 'Unbound pages', '#059669']]
+const REVIEWED = [['notesReviewed', 'Subjects reviewed', '#7c3aed'], ['pagesReviewed', 'Unbound pages reviewed', '#db2777']]
 // Last 12 months, oldest first, as 'YYYY-MM'.
 const months = () => Array.from({ length: 12 }, (_, i) => {
   const d = new Date(new Date().getFullYear(), new Date().getMonth() - 11 + i, 1)
