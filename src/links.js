@@ -3,6 +3,20 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] // outward normals
 const HEAD = 16 // arrowhead length, and width of its base
 const ROOM = 24 // below this, facing sides are too close for a readable curve
 
+// The middle of each side of box b.
+export const middles = (b) => SIDES.map(([x, y]) => [b.x + (x + 1) / 2 * b.w, b.y + (y + 1) / 2 * b.h])
+// Where a pointer position lands on the border of box b, as fractions [u, v] of its width and height (a link's fixed end).
+// Within `near` of the middle of a side it sticks to it, so an end can be lined up exactly; a short side gives up less of itself.
+export const snap = (b, [px, py], near = 0) => {
+  const x = Math.min(Math.max(px, b.x), b.x + b.w), y = Math.min(Math.max(py, b.y), b.y + b.h)
+  const m = [x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y]
+  const k = m.indexOf(Math.min(...m)), X = k === 0 ? b.x : k === 1 ? b.x + b.w : x, Y = k === 2 ? b.y : k === 3 ? b.y + b.h : y
+  const uv = [b.w ? (X - b.x) / b.w : .5, b.h ? (Y - b.y) / b.h : .5]
+  const along = k < 2 ? 1 : 0, len = along ? b.h : b.w // the axis the side runs along
+  if (Math.abs(uv[along] - .5) * len <= Math.min(near, len / 4)) uv[along] = .5
+  return uv
+}
+
 // Where a link may touch box b, as { p, n }: the middle of each side, or only the user's own anchor [u, v] when there is one.
 const spots = (b, a) => {
   const at = ([u, v]) => [b.x + u * b.w, b.y + v * b.h]

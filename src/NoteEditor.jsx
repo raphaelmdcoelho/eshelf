@@ -6,7 +6,7 @@ import { Pagination } from '@grass-ds/react/pagination'
 import { TextField } from '@grass-ds/react/text-field'
 import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
-import { drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, letGo, routeOf, shiftFree } from './links.js'
+import { middles, snap, drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, letGo, routeOf, shiftFree } from './links.js'
 import { fitText } from './fit.js'
 import ExportMenu from './ExportMenu.jsx'
 
@@ -36,13 +36,6 @@ const moved = (page, { kind, key, ids: all, at: drawn, d: [dx, dy] }) => {
     stickers: page.stickers.map(at),
     links: page.links.map((l) => (ids.includes(l.id) ? shiftFree(l, [dx, dy]) : l)),
   }
-}
-// Where a pointer position lands on the border of box b, as fractions [u, v] of its width and height (a link's fixed end).
-const snap = (b, [px, py]) => {
-  const x = Math.min(Math.max(px, b.x), b.x + b.w), y = Math.min(Math.max(py, b.y), b.y + b.h)
-  const m = [x - b.x, b.x + b.w - x, y - b.y, b.y + b.h - y]
-  const k = m.indexOf(Math.min(...m)), X = k === 0 ? b.x : k === 1 ? b.x + b.w : x, Y = k === 2 ? b.y : k === 3 ? b.y + b.h : y
-  return [b.w ? (X - b.x) / b.w : .5, b.h ? (Y - b.y) / b.h : .5]
 }
 // foreignObject props that lay HTML out at on-screen size (zoom via CSS) and undo the parent's scale, so text is rasterized crisp instead of upscaled.
 const crisp = (t, zoom) => ({ width: t.w * zoom, height: t.h * zoom, transform: `translate(${t.x} ${t.y}) scale(${1 / zoom})` })
@@ -239,9 +232,10 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
   // Link i with an end taken to p: joined to the item there, still on its own item while close to it, else free.
   const dropEnd = (i, end, p, id) => {
     const l = links[i], other = itemOf(l, end === 'fa' ? 'ta' : 'fa'), own = itemOf(l, end), it = byId(id), b = byId(own)?.b, near = 12 / zoom
+    const anchor = (t) => snap(t.b, p, t.kind === 'link' ? 0 : 6 / zoom) // a link's box is just a spot: nothing to align to
     // a link can only end on links before it (see items), and not twice on one item or on a pair already linked
-    if (it && id !== other && (it.kind !== 'link' || it.i < i) && !(other && joined(id, other, l.id))) return joinEnd(l, end, id, snap(it.b, p))
-    if (b && p[0] >= b.x - near && p[0] <= b.x + b.w + near && p[1] >= b.y - near && p[1] <= b.y + b.h + near) return joinEnd(l, end, own, snap(b, p))
+    if (it && id !== other && (it.kind !== 'link' || it.i < i) && !(other && joined(id, other, l.id))) return joinEnd(l, end, id, anchor(it))
+    if (b && p[0] >= b.x - near && p[0] <= b.x + b.w + near && p[1] >= b.y - near && p[1] <= b.y + b.h + near) return joinEnd(l, end, own, anchor(byId(own)))
     return freeEnd(l, end, p)
   }
 
@@ -623,6 +617,15 @@ export function Page({ page: raw, onTool, onSelect, stickerType, smooth, weight,
               <>
                 <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} fill="none" stroke="var(--gr-color-text-default)" strokeDasharray="5 3" pointerEvents="none" />
                 {anc && byId(itemOf(shown.links[anc.i], anc.end)) && (() => { const t = byId(itemOf(shown.links[anc.i], anc.end)).b; return <rect x={t.x} y={t.y} width={t.w} height={t.h} fill="var(--gr-color-text-default)" fillOpacity=".08" stroke="var(--gr-color-text-default)" strokeWidth={2 / zoom} pointerEvents="none" /> })()}
+                {anc && (() => { // while an end is dragged: the middle of each side of its item, ringed when the end is on it
+                  const l = shown.links[anc.i], it = byId(itemOf(l, anc.end))
+                  if (!it || it.kind === 'link') return null
+                  const p = linkRoute(l)[anc.end === 'fa' ? 's' : 't'].p
+                  return middles(it.b).map(([x, y], n) => {
+                    const on = Math.hypot(p[0] - x, p[1] - y) < .5, size = (on ? 22 : 9) / zoom // ringed: wider than the handle drawn over it
+                    return <rect key={`m${n}`} x={x - size / 2} y={y - size / 2} width={size} height={size} fill={on ? 'none' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={(on ? 2 : 1) / zoom} pointerEvents="none" />
+                  })
+                })()}
                 {kind === 'link' && (() => { const l = shown.links[byId(selected).i]; const { s, t } = linkRoute(l); return [s.p, t.p].map((p, n) => <circle key={n} data-anchor={n ? 'ta' : 'fa'} cx={p[0]} cy={p[1]} r={(anc?.end === (n ? 'ta' : 'fa') ? 8 : 6) / zoom} fill={anc?.end === (n ? 'ta' : 'fa') ? 'var(--gr-color-text-default)' : 'var(--gr-color-surface-sunken)'} stroke="var(--gr-color-text-default)" strokeWidth={1 / zoom} style={{ cursor: 'grab' }} />) })()}
                 {kind === 'path' && shown.paths[byId(selected).i].pts.map((q, i) => (
                   <Fragment key={`a${i}`}>
