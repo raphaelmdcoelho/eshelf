@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { drawLink, freeEnd, joinEnd, letGo, route, routeOf, shiftFree } from '../src/links.js'
+import { drawLink, freeEnd, joinEnd, letGo, middles, route, routeOf, shiftFree, snap } from '../src/links.js'
 
 const nums = (d) => d.match(/-?\d+(\.\d+)?(e-?\d+)?/g).map(Number)
 const still = { x: 0, y: 0, w: 160, h: 80 }
@@ -59,4 +59,15 @@ test('a link dragged off both items keeps its curve', () => {
   const l = JSON.parse(JSON.stringify(letGo(link, r, [30, 500])))
   assert.deepEqual(nums(drawLink(routeOf(l, () => null), 'end').d), was.map((v, i) => v + (i % 2 ? 500 : 30)))
   assert.deepEqual(shiftFree(l, [1, 2]).fp, [l.fp[0] + 1, l.fp[1] + 2])
+})
+
+test('an end sticks to the middle of a side only when it comes close, and is free everywhere else', () => {
+  const b = { x: 0, y: 0, w: 160, h: 80 }
+  assert.deepEqual(middles(b), [[160, 40], [0, 40], [80, 80], [80, 0]])
+  assert.deepEqual(snap(b, [161, 44], 6), [1, .5])
+  assert.deepEqual(snap(b, [75, -3], 6), [.5, 0])
+  assert.deepEqual(snap(b, [160, 60], 6), [1, .75])
+  assert.deepEqual(snap(b, [40, 80], 6), [.25, 1])
+  assert.deepEqual(snap(b, [160, 44]), [1, .55]) // without a reach nothing sticks
+  assert.deepEqual(snap({ x: 0, y: 0, w: 8, h: 8 }, [8, 7], 6), [1, .875]) // a tiny item keeps its free points
 })
