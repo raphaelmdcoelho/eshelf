@@ -163,10 +163,14 @@ export const server = createServer((req, res) => {
     let size = 0
     req.on('data', (c) => {
       size += c.length
-      if (size > IMG_MAX) { send(res, 413, { error: 'Image too large' }); req.destroy() } else chunks.push(c)
+      if (size <= IMG_MAX) return chunks.push(c)
+      // Too big: read the rest and throw it away, because hanging up mid-upload loses the answer. Far past the limit, hang up anyway.
+      chunks.length = 0
+      if (size > IMG_MAX * 3) req.destroy()
     })
     return req.on('end', () => {
-      if (size > IMG_MAX || !size) return
+      if (size > IMG_MAX) return send(res, 413, { error: 'Image too large' })
+      if (!size) return send(res, 400, { error: 'Empty image' })
       const body = Buffer.concat(chunks)
       const name = `${createHash('sha1').update(body).digest('hex')}.${ext}`
       writeFileSync(join(IMG_DIR, name), body)
