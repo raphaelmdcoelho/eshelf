@@ -7,7 +7,7 @@ import { TextField } from '@grass-ds/react/text-field'
 import { Markdown, inline } from './Markdown.jsx'
 import { t as tr } from './i18n.js'
 import { middles, snap, drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, routeOf } from './links.js'
-import { newPage, ends, dangling, moved, resized, norm, rub, bounds, box, join, uid, branch, isLine, pathD, nearest, shape } from './page.js'
+import { newPage, ends, dangling, moved, resized, norm, rub, bounds, box, join, uid, branch, isLine, segment, pathD, nearest, shape } from './page.js'
 import { fitText } from './fit.js'
 import ExportMenu from './ExportMenu.jsx'
 
