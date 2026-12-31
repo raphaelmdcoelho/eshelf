@@ -14,12 +14,13 @@ export async function startServer(env = {}) {
   // A client that sends a person's cookie, and the matching Origin on writes like the browser does.
   const as = (sub) => {
     const cookie = `eshelf_session=${auth.signIn({ sub, email: `${sub}@example.com`, name: sub })}`
-    return async (method, path, body, type = 'application/json') => {
+    const send = async (method, path, body, type = 'application/json') => {
       const res = await fetch(base + path, { method, headers: { cookie, origin, ...(body !== undefined && { 'content-type': type }) }, body: type === 'application/json' && body !== undefined && typeof body !== 'string' ? JSON.stringify(body) : body })
       const bytes = Buffer.from(await res.arrayBuffer())
       const json = res.headers.get('content-type') === 'application/json'
       return { status: res.status, type: res.headers.get('content-type'), body: json ? JSON.parse(bytes) : bytes }
     }
+    return Object.assign(send, { cookie }) // for requests the client can't express
   }
   return { server, auth, base, as }
 }

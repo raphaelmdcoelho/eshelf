@@ -1,6 +1,6 @@
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { startServer } from './server.js'
+import { startServer, origin } from './server.js'
 
 const { server, base, as } = await startServer()
 after(() => server.close())
@@ -19,9 +19,24 @@ test('an uploaded image is read back, under the same name when sent twice', asyn
 
 test('other file types, oversized images and unknown names are refused', async () => {
   assert.equal((await alice('POST', '/api/images', '<svg/>', 'image/svg+xml')).status, 415)
-  // The server answers and drops the connection while the body is still arriving, so the client may only see the drop.
-  const big = await alice('POST', '/api/images', Buffer.alloc(10e6 + 1), 'image/png').then((r) => r.status, () => 'dropped')
-  assert.ok(big === 413 || big === 'dropped', String(big))
   assert.equal((await alice('GET', `/api/images/${'0'.repeat(40)}.png`)).status, 404)
   assert.equal((await alice('GET', '/api/images/..%2Feshelf.db')).status, 404)
+})
+
+test('an oversized image is answered with 413, however it is sent', async () => {
+  const big = Buffer.alloc(16e6)
+  // Sent whole (with a length), then as a stream (without one).
+  for (const body of [big, new Blob([big]).stream()]) {
+    const res = await fetch(base + '/api/images', { method: 'POST', duplex: 'half', headers: { cookie: alice.cookie, origin, 'content-type': 'image/png' }, body })
+    assert.deepEqual([res.status, await res.json()], [413, { error: 'Image too large' }])
+  }
+})
+
+test('a body far past the limit is cut off instead of read to the end', async () => {
+  const status = await alice('POST', '/api/images', Buffer.alloc(40e6), 'image/png').then((r) => r.status, () => 'dropped')
+  assert.equal(status, 'dropped')
+})
+
+test('an empty upload is refused rather than left waiting', { timeout: 3000 }, async () => {
+  assert.equal((await alice('POST', '/api/images', Buffer.alloc(0), 'image/png')).status, 400)
 })
