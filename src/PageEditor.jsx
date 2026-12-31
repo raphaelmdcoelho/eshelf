@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@grass-ds/react/button'
 import { Breadcrumb } from '@grass-ds/react/breadcrumb'
 import { Page, Tools, ZoomBar, useHistory } from './NoteEditor.jsx'
 import ExportMenu from './ExportMenu.jsx'
+import { useAutosave } from './useAutosave.js'
 import { t } from './i18n.js'
 
 const T = () => AbortSignal.timeout(8000)
@@ -26,29 +27,15 @@ export default function PageEditor({ initial, onBack }) {
   const [arrowKind, setArrowKind] = useState('none')
   const [color, setColor] = useState('currentColor')
   const [sel, setSel] = useState(null) // element selected with the move tool, reported by Page
-  const [status, setStatus] = useState('')
   const [notes, setNotes] = useState(null) // null = dialog closed
   const [noteId, setNoteId] = useState('')
 
   const history = useHistory(content, setContent, initial.id)
 
-  const latest = useRef()
-  latest.current = { title, content }
-  const lastSaved = useRef(JSON.stringify(latest.current))
-  const persist = () => {
-    const snap = JSON.stringify(latest.current)
-    if (snap === lastSaved.current || !title.trim()) return
-    lastSaved.current = snap
-    fetch(`/api/pages/${initial.id}`, { method: 'PUT', headers: J, body: snap, signal: T() })
-      .then(ok)
-      .then(() => setStatus(t('Saved.')))
-      .catch(() => { lastSaved.current = ''; setStatus(t('Could not save.')) })
-  }
-  useEffect(() => {
-    const t = setTimeout(persist, 800)
-    return () => clearTimeout(t)
-  }, [title, content])
-  useEffect(() => persist, [])
+  const { status, setStatus, markSaved } = useAutosave({
+    read: () => ({ title, content }),
+    request: (body) => ({ url: `/api/pages/${initial.id}`, method: 'PUT', body }),
+  })
 
   const openDialog = () =>
     fetch('/api/notes', { signal: T() }).then(ok).then((r) => r.json()).then((n) => { setNotes(n); setNoteId(n[0]?.id ?? '') }).catch(() => setStatus(t('Could not load subjects.')))
@@ -59,7 +46,7 @@ export default function PageEditor({ initial, onBack }) {
       const note = await fetch(`/api/notes/${noteId}`, { signal: T() }).then(ok).then((r) => r.json())
       const items = [...(note.content.items ?? []), { title: title.trim(), pages: [content] }]
       await fetch(`/api/notes/${noteId}`, { method: 'PUT', headers: J, body: JSON.stringify({ title: note.title, content: { ...note.content, items } }), signal: T() }).then(ok)
-      lastSaved.current = JSON.stringify(latest.current) // nothing left to autosave
+      markSaved() // nothing left to autosave
       await fetch(`/api/pages/${initial.id}`, { method: 'DELETE', signal: T() })
       onBack()
     } catch {

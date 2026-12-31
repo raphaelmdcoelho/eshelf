@@ -36,6 +36,11 @@ if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'conten
   db.exec("ALTER TABLE notes ADD COLUMN content TEXT NOT NULL DEFAULT '{}'")
 }
 
+// A key the editor makes up for each new note: sending the same note again finds it instead of adding another.
+if (!db.prepare('PRAGMA table_info(notes)').all().some((c) => c.name === 'client_key')) {
+  db.exec('ALTER TABLE notes ADD COLUMN client_key TEXT')
+}
+
 db.exec(`CREATE TABLE IF NOT EXISTS binders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL
@@ -116,7 +121,9 @@ const deleteNote = db.prepare('DELETE FROM notes WHERE id = ? AND owner_id = ?')
 const setColor = db.prepare('UPDATE notes SET color = COALESCE(?, color), tags = COALESCE(?, tags) WHERE id = ? AND owner_id = ?')
 const validTags = (t) => Array.isArray(t) && t.length <= 10 && t.every((x) => typeof x === 'string' && x.length >= 1 && x.length <= 30)
 
-const insertNote = db.prepare('INSERT INTO notes (title, content, binder_id, owner_id) VALUES (?, ?, ?, ?)')
+const insertNote = db.prepare('INSERT INTO notes (title, content, binder_id, owner_id, client_key) VALUES (?, ?, ?, ?, ?)')
+const noteByKey = db.prepare('SELECT id FROM notes WHERE client_key = ? AND owner_id = ?')
+const validKey = (k) => k === undefined || (typeof k === 'string' && k.length >= 8 && k.length <= 64)
 const updateNote = db.prepare('UPDATE notes SET title = ?, content = ? WHERE id = ? AND owner_id = ?')
 
 // Reads a JSON body (capped at 5 MB) and answers 400 if it can't be handled.
@@ -296,8 +303,14 @@ export const server = createServer((req, res) => {
   }
   if (req.method === 'POST' && req.url === '/api/notes') {
     return readJson(req, res, (b) => {
-      if (!validNote(b) || !hasBinder.get(b.binderId, uid)) return send(res, 400, { error: 'Invalid note' })
-      send(res, 201, { id: Number(insertNote.run(b.title.trim(), JSON.stringify(b.content), b.binderId, uid).lastInsertRowid) })
+      if (!validNote(b) || !validKey(b.clientKey) || !hasBinder.get(b.binderId, uid)) return send(res, 400, { error: 'Invalid note' })
+      // Seen before: the answer got lost on the way, and this retry may carry newer edits.
+      const seen = b.clientKey && noteByKey.get(b.clientKey, uid)
+      if (seen) {
+        updateNote.run(b.title.trim(), JSON.stringify(b.content), seen.id, uid)
+        return send(res, 200, { id: seen.id })
+      }
+      send(res, 201, { id: Number(insertNote.run(b.title.trim(), JSON.stringify(b.content), b.binderId, uid, b.clientKey ?? null).lastInsertRowid) })
     })
   }
   const put = req.method === 'PUT' && req.url.match(/^\/api\/notes\/(\d+)$/)
@@ -310,20 +323,12 @@ export const server = createServer((req, res) => {
   }
   const match = req.method === 'PATCH' && req.url.match(/^\/api\/notes\/(\d+)$/)
   if (match) {
-    let raw = ''
-    req.on('data', (chunk) => (raw += chunk))
-    req.on('end', () => {
-      try {
-        const { color, tags } = JSON.parse(raw)
-        // Either field may be sent alone: recolor or retag.
-        if ((color === undefined && tags === undefined) || (color !== undefined && !COLORS.includes(color)) || (tags !== undefined && !validTags(tags))) return send(res, 400, { error: 'Invalid note' })
-        if (!setColor.run(color ?? null, tags ? JSON.stringify([...new Set(tags)]) : null, Number(match[1]), uid).changes) return send(res, 404, { error: 'Not found' })
-        send(res, 200, { id: Number(match[1]) })
-      } catch {
-        send(res, 400, { error: 'Invalid body' })
-      }
+    return readJson(req, res, ({ color, tags }) => {
+      // Either field may be sent alone: recolor or retag.
+      if ((color === undefined && tags === undefined) || (color !== undefined && !COLORS.includes(color)) || (tags !== undefined && !validTags(tags))) return send(res, 400, { error: 'Invalid note' })
+      if (!setColor.run(color ?? null, tags ? JSON.stringify([...new Set(tags)]) : null, Number(match[1]), uid).changes) return send(res, 404, { error: 'Not found' })
+      send(res, 200, { id: Number(match[1]) })
     })
-    return
   }
   send(res, 404, { error: 'Not found' })
 }).listen(PORT, () => console.log(`API on http://localhost:${PORT}`))
