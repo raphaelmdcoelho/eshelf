@@ -9,6 +9,7 @@ import { t as tr } from './i18n.js'
 import { middles, snap, drawLink, freeAt, freeEnd, isFree, itemOf, joinEnd, routeOf } from './links.js'
 import { newPage, ends, dangling, moved, resized, norm, rub, bounds, box, join, uid, branch, isLine, segment, pathD, nearest, shape } from './page.js'
 import { fitText } from './fit.js'
+import { useAutosave } from './useAutosave.js'
 import ExportMenu from './ExportMenu.jsx'
 
 const ARROWS = { none: 'None', end: 'End', start: 'Start', both: 'Both' }
@@ -963,7 +964,6 @@ export default function NoteEditor({ initial, binderId, onBack }) {
   const [zoom, setZoom] = useState(1)
   const [tool, setTool] = useState('draw')
   const [view, setView] = useState(null) // null = summary, else { i: item, p: page }
-  const [status, setStatus] = useState('')
   const [smooth, setSmooth] = useState('smooth')
   const [weight, setWeight] = useState(3)
   const [dash, setDash] = useState('solid')
@@ -1002,39 +1002,18 @@ export default function NoteEditor({ initial, binderId, onBack }) {
 
   const history = useHistory(item?.pages[view.p], setPage, view && `${view.i}-${view.p}`)
 
-  // Autosave: debounce edits, serialize requests (so a first POST finishes before the next PUT), flush on leave.
+  // Autosave. A new subject is POSTed with a key of its own, so sending it again after a lost answer can't store it twice.
   const idRef = useRef(initial.id ?? null)
-  const lastSaved = useRef(JSON.stringify([title, items]))
-  const latest = useRef()
-  latest.current = [title, items]
-  const queue = useRef(Promise.resolve())
-  const persist = () => {
-    const snap = JSON.stringify(latest.current)
-    if (snap === lastSaved.current || !latest.current[0].trim()) return
-    lastSaved.current = snap
-    queue.current = queue.current.then(async () => {
-      setStatus(tr('Saving…'))
-      try {
-        const res = await fetch(idRef.current ? `/api/notes/${idRef.current}` : '/api/notes', {
-          method: idRef.current ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ binderId, title: latest.current[0], content: { items: latest.current[1] } }),
-          signal: AbortSignal.timeout(8000),
-        })
-        if (!res.ok) throw new Error(res.status)
-        idRef.current = (await res.json()).id
-        setStatus(tr('Saved.'))
-      } catch {
-        lastSaved.current = '' // retry on next change
-        setStatus(tr('Could not save.'))
-      }
-    })
-  }
-  useEffect(() => {
-    const t = setTimeout(persist, 800)
-    return () => clearTimeout(t)
-  }, [title, items])
-  useEffect(() => persist, [])
+  const [clientKey] = useState(() => Math.random().toString(36).slice(2) + Date.now().toString(36))
+  const { status } = useAutosave({
+    read: () => ({ title, items }),
+    request: (data) => ({
+      url: idRef.current ? `/api/notes/${idRef.current}` : '/api/notes',
+      method: idRef.current ? 'PUT' : 'POST',
+      body: { binderId, title: data.title, content: { items: data.items }, ...(!idRef.current && { clientKey }) },
+    }),
+    saved: ({ id }) => (idRef.current = id),
+  })
 
     // Name shows as plain text; click to edit as an underlined field, blur with a value to go back.
   const nameStyle = { display: 'block', width: '100%', margin: '16px 0', padding: '4px 0', font: 'inherit', fontSize: '1.25em', fontWeight: 600, color: 'inherit', background: 'transparent', border: 0, textAlign: 'left' }
