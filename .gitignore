@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 prompt-history.md
 data
+
+# Agent worktrees
+.claude/worktrees/
